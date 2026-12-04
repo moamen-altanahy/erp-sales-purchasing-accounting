@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
+import { MemoryCache } from './memory-cache';
 
 export const REDIS = 'REDIS_CLIENT';
 
@@ -38,7 +39,9 @@ export const REDIS = 'REDIS_CLIENT';
                inject: [ConfigService],
                useFactory: (cfg: ConfigService) =>
                 process.env.REDIS_URL
-                  ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2, lazyConnect: false })
+                  ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 })
+                  : process.env.CACHE_DRIVER === 'memory'
+                  ? (new MemoryCache() as any)
                   : new Redis({ host: cfg.get('redis.host'), port: cfg.get('redis.port'),
 maxRetriesPerRequest: 3 }),
           },
