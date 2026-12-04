@@ -85,9 +85,13 @@ columns={[
     {
         key: 'actions',
         title: 'إجراء',
-        render: (row: any) => (
+        render: (row: any) => {
+            const canPost = row.status === 'draft';
+            const canPdf = import.meta.env.VITE_ENABLE_PDF !== 'false';
+            if (!canPost && !canPdf) return null;
+            return (
             <div className="flex gap-2">
-                {row.status === 'draft' && (
+                {canPost && (
                     <button
                         className="btn-primary py-1"
                         onClick={() => {
@@ -97,13 +101,14 @@ columns={[
                         ترحيل
                     </button>
                 )}
-                {import.meta.env.VITE_ENABLE_PDF !== 'false' && (
+                {canPdf && (
                     <button className="btn-secondary py-1" onClick={() => printPdf(row.id)}>
                         PDF
                     </button>
                 )}
             </div>
-        ),
+            );
+        },
     },
                 ]}
             />

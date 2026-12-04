@@ -100,14 +100,18 @@ export default function Purchases() {
                     {
                         key: 'actions',
                         title: 'إجراءات',
-                        render: (row: any) => (
+                        render: (row: any) => {
+                            const canPostDraft = row.status === 'draft' && can('purchases.post');
+                            const canPosted = row.status === 'posted' && can('purchases.post');
+                            if (!canPostDraft && !canPosted) return null;
+                            return (
                             <div className="flex gap-2">
-                                {row.status === 'draft' && can('purchases.post') && (
+                                {canPostDraft && (
                                     <button className="btn-secondary" onClick={() => post.mutate(row.id)}>
                                         ترحيل
                                     </button>
                                 )}
-                                {row.status === 'posted' && can('purchases.post') && (
+                                {canPosted && (
                                     <>
                                         <button className="btn-secondary" onClick={() => setPayFor(row)}>
                                             سداد
@@ -118,7 +122,8 @@ export default function Purchases() {
                                     </>
                                 )}
                             </div>
-                        ),
+                            );
+                        },
                     },
                 ]}
             />
