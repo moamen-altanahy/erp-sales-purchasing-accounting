@@ -29,12 +29,9 @@ export default function Journal() {
                     <div className="card" key={entry.id}>
                        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-
 3">
-                           <div>
+                           <div className="flex flex-wrap items-baseline gap-2">
                                <span className="font-bold">{entry.number}</span>
-                               <span className="mr-3 text-sm text-slate-500">
-                                   {entry.date}
-
-                               </span>
+                               <span className="text-sm text-slate-500">{entry.date}</span>
                            </div>
                            <Badge status={entry.status} />
                        </div>
@@ -66,11 +63,16 @@ export default function Journal() {
                                    </div>
                                );
                            })}
-                           <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">
-                               <span>الإجمالي</span>
-                               <span className="text-left">
-                                   {money(entry.totalDebit)} / {money(entry.totalCredit)}
-                               </span>
+                           <div className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">
+                               <div className="mb-1">الإجمالي</div>
+                               <div className="flex items-center justify-between gap-3">
+                                   <span className="font-normal text-slate-500">مدين</span>
+                                   <span>{money(entry.totalDebit)}</span>
+                               </div>
+                               <div className="flex items-center justify-between gap-3">
+                                   <span className="font-normal text-slate-500">دائن</span>
+                                   <span>{money(entry.totalCredit)}</span>
+                               </div>
                            </div>
                        </div>
 
