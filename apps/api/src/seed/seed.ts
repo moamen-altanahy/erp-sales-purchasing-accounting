@@ -39,7 +39,7 @@ export async function runSeed(app: INestApplicationContext) {
     });
     logger.log('Base seed committed');
   }
-  await seedDemoInvoices(app, ds, logger);
+  await seedOpeningInvoices(app, ds, logger);
   logger.log('Login: admin@erp.local / Admin@123');
 }
 
@@ -113,8 +113,8 @@ async function seedBase(m: EntityManager, accounting: AccountingService, invento
   logger.log('Base data staged (committing)');
 }
 
-/** Demo invoices go through the real service (stock, journal, payments), so the books are consistent. */
-async function seedDemoInvoices(app: INestApplicationContext, ds: DataSource, logger: Logger) {
+/** Opening invoices go through the real service (stock, journal, payments), so the books are consistent. */
+async function seedOpeningInvoices(app: INestApplicationContext, ds: DataSource, logger: Logger) {
   const count = Number(process.env.SEED_INVOICES ?? 40);
   if (count <= 0) return;
   const invoices = app.get(InvoicesService);
@@ -151,10 +151,10 @@ async function seedDemoInvoices(app: INestApplicationContext, ds: DataSource, lo
           else if (r < 0.7) await payments.create(user, { invoiceId: inv.id, amount: Math.round(Number(posted.total) * 0.4 * 100) / 100, date, paymentMethod: 'cash' } as any);
         }
       } catch (e: any) {
-        logger.warn(`demo invoice skipped: ${e.message}`);
+        logger.warn(`opening invoice skipped: ${e.message}`);
       }
     }
-    logger.log(`Demo invoices created for ${company.name}`);
+    logger.log(`Opening invoices created for ${company.name}`);
   }
 }
 

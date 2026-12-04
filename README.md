@@ -19,7 +19,7 @@ docker compose up -d --build
 Open <http://localhost:8080> (Nginx serves the web app and proxies `/api` to the API container).
 API docs: <http://localhost:8080/docs>
 
-First boot seeds two demo companies, 25 customers, 5 suppliers, 30 products each and a set of demo
+First boot seeds two companies, 25 customers, 5 suppliers, 30 products each and a set of
 invoices (`SEED_ON_BOOT=true`). The seed is idempotent: it writes a `seed_state` marker inside the same
 transaction as the data, so a crash mid seed leaves nothing behind and the next boot starts clean.
 
