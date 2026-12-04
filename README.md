@@ -1,0 +1,159 @@
+# ERP: Sales, Purchasing and Accounting
+
+A working ERP for a small trading company: customers, suppliers, products, sales invoices, purchase
+invoices, sales returns, stock movements, payments, double entry accounting, financial statements,
+activity log, backups and an invoice PDF. Arabic UI (RTL), multi company, role based permissions.
+
+**Stack:** NestJS + TypeORM + PostgreSQL + Redis (API), React + Vite + Tailwind (web), Nginx (proxy),
+Docker Compose for the whole stack.
+
+---
+
+## 1. Quick start with Docker
+
+```bash
+cp .env.example .env          # then edit JWT_SECRET
+docker compose up -d --build
+```
+
+Open <http://localhost:8080> (Nginx serves the web app and proxies `/api` to the API container).
+API docs: <http://localhost:8080/docs>
+
+First boot seeds two demo companies, 25 customers, 5 suppliers, 30 products each and a set of demo
+invoices (`SEED_ON_BOOT=true`). The seed is idempotent: it writes a `seed_state` marker inside the same
+transaction as the data, so a crash mid seed leaves nothing behind and the next boot starts clean.
+
+### Default logins (password `Admin@123` for all)
+
+| Email | Role | Company |
+| --- | --- | --- |
+| `admin@erp.local` | super admin (all permissions, all companies) | both |
+| `nile.manager@erp.local` | company manager | Nile Trading |
+| `nile.sales@erp.local` | sales rep | Nile Trading |
+| `nile.accountant@erp.local` | accountant | Nile Trading |
+| `alex.manager@erp.local` | company manager | Alexandria |
+
+Change these before using the system for real data.
+
+---
+
+## 2. Running without Docker (development)
+
+```bash
+# 1. Postgres 16 and Redis 7 must be reachable on localhost:5432 / 6379
+#    DB defaults: user erp, password erp_pass, database erp_db (override with DB_* env vars)
+
+# 2. API
+cd apps/api
+npm install
+npm run build
+SEED_ON_BOOT=true node dist/main.js        # http://localhost:3000
+
+# 3. Web (proxies /api to localhost:3000)
+cd apps/web
+npm install
+npm run dev                                # http://localhost:5173
+```
+
+Useful scripts: `npm run build` (type check + build), `node dist/seed/seed.js` (seed only),
+`node tests/api.e2e.mjs` (end to end API tests, needs a running API).
+
+---
+
+## 3. What the system does
+
+**Sales**
+- Invoices with line discounts and an invoice level discount that is allocated to the lines, so each
+  line's tax and total are recalculated (no rounding drift, all money is handled in cents).
+- Post an invoice: stock is deducted, cost is snapshotted, the sales entry, the VAT entry and the COGS
+  entry are written, all inside one database transaction with a row lock on the invoice.
+- Collect a payment (cash, bank, card, cheque), partial payments, cancel a payment.
+- Sales return against a posted invoice: credit note, stock back in, COGS reversed, invoice status
+  becomes `returned` when everything is returned.
+- Cancel an invoice: stock restored and the entries reversed (blocked while payments or returns exist).
+
+**Purchasing**
+- Suppliers, purchase invoices, post (stock in at moving average cost), supplier payments, cancel.
+
+**Inventory**
+- One service owns `products.stock_qty`. Every change writes an `inventory_movements` row with the
+  balance after the move. The stock check runs under a row lock, so concurrent invoices can never
+  oversell: the loser gets a clear error and its whole transaction rolls back.
+- Opening stock is booked as a movement plus a journal entry (Dr Inventory / Cr Opening equity).
+- Stock count adjustment (`+/-`) books the difference to an inventory adjustment account.
+- Valuation report (quantity x cost) to reconcile against the inventory account.
+
+**Accounting**
+- Chart of accounts per company, journal entries (draft and posted), manual entries validated for
+  balance and account ownership, void instead of delete.
+- Automatic entries for invoice post, COGS, collections, purchases, supplier payments and returns.
+- Trial balance, ledger, income statement, balance sheet, cash flow. Only posted (and reversed) entries
+  are ever included, so a draft entry cannot move a report.
+- Document numbers (invoice, journal, receipt, purchase, payment, return, customer code, SKU) come from
+  an atomic sequence row, so parallel requests never get the same number.
+
+**Platform**
+- Multi company with hard isolation (every query is scoped by `company_id`; cross company access is 404).
+- Roles and permissions per company, super admin only for company management.
+- Redis cached dashboard and reports, invalidated on every write.
+- Activity log of every create, update, post, cancel and payment.
+- Backup: JSON export per company (`GET /backup/export`, no password hashes) and SQL dumps via
+  `scripts/backup.sh` / `scripts/restore.sh`.
+- Invoice PDF (`GET /api/invoices/:id/pdf`) printed by headless Chrome, so Arabic and RTL are correct.
+- Egyptian e-invoice JSON in the ETA structure (`GET /api/invoices/:id/e-invoice`). See limitations.
+
+---
+
+## 4. Tests
+
+`tests/api.e2e.mjs` runs 92 assertions against a live API and a real database:
+
+```bash
+API=http://localhost:3000/api node tests/api.e2e.mjs
+```
+
+It covers authentication, permissions, company isolation, the invoice cycle (create, post, collect,
+return, cancel), transactional rollback when stock is short, concurrency (parallel invoice creation,
+the same invoice posted 6 times, 4 invoices racing for the last unit, parallel payments, unique
+numbers), unposted entries never reaching reports, purchases, returns, balance sheet, cash flow,
+activity log, backup export and the reports cache.
+
+---
+
+## 5. Backups
+
+```bash
+./scripts/backup.sh                 # writes backups/erp-YYYYmmdd-HHMMSS.dump, keeps 14 days
+./scripts/restore.sh backups/erp-20260101-030000.dump
+```
+
+`backup.sh` uses `docker compose exec db pg_dump` when the stack runs in Docker, otherwise a local
+`pg_dump` with the `DB_*` environment variables. The API also exposes a JSON export per company.
+
+---
+
+## 6. Known limitations
+
+- **Docker was not executed in the environment where this project was built** (no Docker binary
+  available). The compose file, Dockerfiles and Nginx config are provided and reviewed, but the
+  container path was not run. The API, web build, database and Redis were all verified directly.
+- **Egyptian e-invoice**: the JSON document follows the ETA structure (documentType I, version 1.0) but
+  it is **not signed** with the taxpayer e-seal and **not submitted** to the ETA portal. Both need the
+  company's registered credentials and a live ETA connection.
+- Purchase returns and cancelling a sales return are not implemented. Purchase invoices can be
+  cancelled (when they have no payments).
+- Single currency per company, no multi warehouse, no manufacturing.
+
+---
+
+## 7. ملخص بالعربية
+
+- النظام جاهز للعمل: مبيعات، مشتريات، مرتجعات، مخزون، تحصيلات، محاسبة مزدوجة، تقارير، صلاحيات،
+  نسخ احتياطي، فاتورة PDF.
+- التشغيل: `cp .env.example .env` ثم `docker compose up -d --build` ثم افتح
+  <http://localhost:8080>. الدخول: `admin@erp.local` وكلمة المرور `Admin@123`.
+- كل ترحيل فاتورة أو تحصيل أو مرتجع يتم داخل معاملة واحدة، ولا يمكن أن يصبح المخزون سالباً حتى مع
+  الطلبات المتزامنة.
+- التقارير (ميزان المراجعة، قائمة الدخل، المركز المالي، التدفقات النقدية) تعتمد على القيود المرحلة فقط.
+- الفاتورة الإلكترونية المصرية تُصدَّر بهيكل مصلحة الضرائب لكنها غير موقعة وغير مرسلة.
+- لم يتم تشغيل Docker في بيئة البناء، وتم التحقق من قاعدة البيانات و Redis وواجهة البرمجة مباشرة.
