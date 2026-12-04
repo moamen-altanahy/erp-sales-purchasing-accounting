@@ -14,6 +14,13 @@ function cellValue<T extends { id?: string }>(column: Column<T>, row: T): ReactN
     return String(value);
 }
 
+function isEmpty(value: ReactNode): boolean {
+    if (value === null || value === undefined || value === false) return true;
+    if (typeof value === 'string') return value.trim() === '' || value.trim() === '-';
+    if (Array.isArray(value)) return value.length === 0;
+    return false;
+}
+
 export function DataTable<T extends { id?: string }>({
     columns,
     rows,
@@ -36,17 +43,21 @@ export function DataTable<T extends { id?: string }>({
                             {cellValue(columns[0], row)}
                         </div>
                         <dl className="mt-2 space-y-1.5">
-                            {columns.slice(1).map((column) => (
-                                <div
-                                    key={column.key}
-                                    className="flex items-start justify-between gap-3 text-sm"
-                                >
-                                    <dt className="shrink-0 text-slate-500">{column.title}</dt>
-                                    <dd className="text-left font-medium text-slate-800">
-                                        {cellValue(column, row)}
-                                    </dd>
-                                </div>
-                            ))}
+                            {columns
+                                .slice(1)
+                                .map((column) => ({ column, value: cellValue(column, row) }))
+                                .filter(({ value }) => !isEmpty(value))
+                                .map(({ column, value }) => (
+                                    <div
+                                        key={column.key}
+                                        className="flex items-start justify-between gap-3 text-sm"
+                                    >
+                                        <dt className="shrink-0 text-slate-500">{column.title}</dt>
+                                        <dd className="text-left font-medium text-slate-800">
+                                            {value}
+                                        </dd>
+                                    </div>
+                                ))}
                         </dl>
                     </div>
                 ))}
