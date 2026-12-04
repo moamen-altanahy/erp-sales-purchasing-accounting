@@ -39,7 +39,42 @@ export default function Journal() {
                            <Badge status={entry.status} />
                        </div>
                        <p className="my-3 text-sm">{entry.description || '-'}</p>
-                       <div className="overflow-x-auto">
+                       <div className="space-y-2 md:hidden">
+                           {(entry.lines || []).map((line: any) => {
+                               const isDebit = Number(line.debit) > 0;
+                               return (
+                                   <div
+                                       key={line.id}
+                                       className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                                   >
+                                       <div className="min-w-0">
+                                           <div className="font-medium text-slate-800">
+                                               {names[line.accountId] || line.accountId}
+                                           </div>
+                                           {line.description ? (
+                                               <div className="text-xs text-slate-500">{line.description}</div>
+                                           ) : null}
+                                       </div>
+                                       <div className="shrink-0 text-left">
+                                           <div className="font-bold text-slate-800">
+                                               {money(isDebit ? line.debit : line.credit)}
+                                           </div>
+                                           <div className="text-xs text-slate-500">
+                                               {isDebit ? 'مدين' : 'دائن'}
+                                           </div>
+                                       </div>
+                                   </div>
+                               );
+                           })}
+                           <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">
+                               <span>الإجمالي</span>
+                               <span className="text-left">
+                                   {money(entry.totalDebit)} / {money(entry.totalCredit)}
+                               </span>
+                           </div>
+                       </div>
+
+                       <div className="hidden overflow-x-auto md:block">
                            <table className="table">
                                <thead>
                                    <tr>

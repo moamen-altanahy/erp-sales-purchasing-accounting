@@ -20,6 +20,7 @@ import {
 import { api } from '../lib/api';
 import { money } from '../lib/format';
 import { Loading, PageHeader, Badge } from '../components/ui';
+import { DataTable } from '../components/DataTable';
 
 export default function Dashboard() {
     const { data, isLoading } = useQuery({
@@ -117,8 +118,19 @@ amber-50 p-4 text-amber-800">
                    </defs>
                    <CartesianGrid strokeDasharray="3 3" />
 
-                   <XAxis dataKey="date" fontSize={11} />
-                   <YAxis fontSize={11} />
+                   <XAxis dataKey="date" fontSize={10} tickMargin={8} minTickGap={24} />
+                   <YAxis
+                        fontSize={10}
+                        width={44}
+                        tickMargin={8}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(value: number) =>
+                            Math.abs(value) >= 1000
+                                ? `${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`
+                                : String(value)
+                        }
+                   />
                    <Tooltip formatter={(value) => money(Number(value))} />
                    <Area
                         dataKey="total"
@@ -153,38 +165,18 @@ amber-50 p-4 text-amber-800">
                 </div>
             </div>
 
-            <div className="card mt-5 overflow-x-auto">
+            <div className="mt-5">
                 <h2 className="mb-4 font-bold">أحدث الفواتير</h2>
-                <table className="table">
-
-                    <thead>
-                       <tr>
-                           <th>الرقم</th>
-                           <th>العميل</th>
-
-                           <th>التاريخ</th>
-                           <th>الإجمالي</th>
-                           <th>الحالة</th>
-                       </tr>
-                    </thead>
-                    <tbody>
-
-                       {(data?.recentInvoices || []).map((invoice: any) => (
-                           <tr key={invoice.id}>
-                               <td>{invoice.number}</td>
-                               <td>{invoice.customerName}</td>
-                               <td>{invoice.date}</td>
-
-                               <td>{money(invoice.total)}</td>
-                               <td>
-                                   <Badge status={invoice.status} />
-                               </td>
-
-                           </tr>
-                       ))}
-                    </tbody>
-                </table>
-
+                <DataTable
+                    rows={(data?.recentInvoices || []).map((invoice: any) => ({ ...invoice }))}
+                    columns={[
+                        { key: 'number', title: 'الرقم' },
+                        { key: 'customerName', title: 'العميل' },
+                        { key: 'date', title: 'التاريخ' },
+                        { key: 'total', title: 'الإجمالي', render: (row: any) => money(row.total) },
+                        { key: 'status', title: 'الحالة', render: (row: any) => <Badge status={row.status} /> },
+                    ]}
+                />
             </div>
          </>
     );

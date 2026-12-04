@@ -211,8 +211,8 @@ export default function Reports() {
                                         <tbody>
                                             {bs.assets.map((row: any) => (
                                                 <tr key={row.code}>
-                                                    <td className="py-1 text-slate-600">{row.code} {row.name}</td>
-                                                    <td className="py-1 text-left">{money(row.amount)}</td>
+                                                    <td className="py-1 break-words text-slate-600">{row.code} {row.name}</td>
+                                                    <td className="py-1 whitespace-nowrap text-left">{money(row.amount)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -224,8 +224,8 @@ export default function Reports() {
                                         <tbody>
                                             {[...bs.liabilities, ...bs.equity].map((row: any, index: number) => (
                                                 <tr key={`${row.code}-${index}`}>
-                                                    <td className="py-1 text-slate-600">{row.code} {row.name}</td>
-                                                    <td className="py-1 text-left">{money(row.amount)}</td>
+                                                    <td className="py-1 break-words text-slate-600">{row.code} {row.name}</td>
+                                                    <td className="py-1 whitespace-nowrap text-left">{money(row.amount)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
