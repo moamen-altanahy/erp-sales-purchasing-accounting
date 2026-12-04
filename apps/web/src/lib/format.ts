@@ -15,7 +15,7 @@ const currencySymbol = (currency: string) => {
 };
 
 export const money = (value: number | string, currency = 'EGP') => {
-    const amount = new Intl.NumberFormat('ar-EG', {
+    const amount = new Intl.NumberFormat('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     }).format(Number(value || 0));
@@ -25,13 +25,13 @@ export const money = (value: number | string, currency = 'EGP') => {
 
 export const number = (value: number | string, digits = 2) =>
     isolate(
-        new Intl.NumberFormat('ar-EG', {
+        new Intl.NumberFormat('en-US', {
             maximumFractionDigits: digits,
         }).format(Number(value || 0)),
     );
 
 export const date = (value?: string | Date) =>
-    value ? isolate(new Intl.DateTimeFormat('ar-EG').format(new Date(value))) : '-';
+    value ? isolate(new Intl.DateTimeFormat('en-GB').format(new Date(value))) : '-';
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
