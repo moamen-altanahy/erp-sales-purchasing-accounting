@@ -11,6 +11,10 @@ export default function Journal() {
         queryFn: () => api.get('/accounting/entries'),
     });
 
+    const accountsQ = useQuery({ queryKey: ['accounts'], queryFn: () => api.get('/accounting/accounts') });
+    const names: Record<string, string> = {};
+    ((accountsQ.data as any[]) || []).forEach((a: any) => { names[a.id] = `${a.code} - ${a.name}`; });
+
     if (query.isLoading) return <Loading />;
 
     return (
@@ -51,7 +55,7 @@ export default function Journal() {
                                    {(entry.lines || []).map((line: any) => (
 
                                        <tr key={line.id}>
-                                           <td>{line.accountId}</td>
+                                           <td>{names[line.accountId] || line.accountId}</td>
                                            <td>{line.description || '-'}</td>
                                            <td>{money(line.debit)}</td>
                                            <td>{money(line.credit)}</td>

@@ -73,7 +73,7 @@ export default function Login() {
                 </button>
 
                 <div className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                     حساب التجربة: admin@erp.local
+                     حساب المدير: admin@erp.local
                      <br />
 
                      كلمة المرور: Admin@123

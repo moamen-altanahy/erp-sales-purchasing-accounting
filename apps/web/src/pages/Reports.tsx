@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { money, monthStart, today } from '../lib/format';
+import { money, today } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { Loading, PageHeader } from '../components/ui';
 import { useAuth } from '../lib/auth';
 
 export default function Reports() {
     const { can } = useAuth();
-    const [from, setFrom] = useState(monthStart());
+    const [from, setFrom] = useState(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
     const [to, setTo] = useState(today());
     const [asOf, setAsOf] = useState(today());
     const [tab, setTab] = useState('products');

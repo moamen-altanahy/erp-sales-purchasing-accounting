@@ -14,6 +14,9 @@ import { InventoryService } from '../modules/inventory/inventory.service';
 import { InvoicesService } from '../modules/invoices/invoices.service';
 import { PaymentsService } from '../modules/payments/payments.service';
 
+const CUSTOMER_NAMES = ['شركة النيل للتجارة', 'مؤسسة الأمل', 'مكتبة المعرفة', 'شركة الدلتا للتوريدات', 'محلات السلام', 'مؤسسة الفجر', 'شركة المنصورة للأجهزة', 'مكتب الهدى للخدمات', 'شركة طيبة للمقاولات', 'مؤسسة الواحة', 'شركة الأهرام للتجهيزات', 'مخازن الصفا', 'شركة النور للإلكترونيات', 'مؤسسة البركة', 'شركة سيناء للتوريد', 'مكتبة الشروق', 'شركة الإسكندرية للتسويق', 'مؤسسة الرحاب', 'شركة القاهرة للحلول المكتبية', 'محلات الأمانة', 'شركة الصعيد للتجارة', 'مؤسسة التقوى', 'شركة المحروسة', 'مخازن العاصمة', 'شركة الجيزة للأدوات'];
+const SUPPLIER_NAMES = ['شركة الشرق للاستيراد', 'مصنع العبور للأجهزة', 'شركة الجملة للمستلزمات', 'مؤسسة المتحدة للتوريدات', 'شركة العاشر من رمضان للإلكترونيات'];
+const PRODUCT_NAMES = ['شاشة 24 بوصة', 'لوحة مفاتيح لاسلكية', 'فأرة لاسلكية', 'طابعة ليزر', 'حبر طابعة أسود', 'ورق A4 (علبة)', 'هارد خارجي 1 تيرا', 'فلاش ميموري 64 جيجا', 'كابل HDMI', 'سماعة رأس', 'كاميرا ويب', 'شاحن لابتوب', 'ماوس باد', 'حامل لابتوب', 'راوتر واي فاي', 'مفتاح شبكة 8 منافذ', 'كابل شبكة 20 متر', 'بطارية UPS', 'ماسح ضوئي', 'آلة حاسبة مكتبية', 'دفتر محاسبة', 'أقلام حبر (علبة)', 'ملفات حفظ', 'دباسة مكتبية', 'كرسي مكتب', 'مكتب خشبي', 'خدمة صيانة سنوية', 'خدمة تركيب شبكة', 'خدمة دعم فني', 'خدمة تدريب مستخدمين'];
 const SEED_KEY = 'base_seed_v1';
 
 /**
@@ -71,15 +74,15 @@ async function seedBase(m: EntityManager, accounting: AccountingService, invento
     const customers: Customer[] = [];
     for (let i = 1; i <= 25; i++)
       customers.push(m.create(Customer, {
-        companyId: company.id, code: `CUST-${String(i).padStart(4, '0')}`, name: `عميل تجريبي ${i}`,
-        phone: `010${String(10000000 + i)}`, email: `customer${i}@example.local`, address: i % 2 ? 'الجيزة' : 'القاهرة', creditLimit: 50000,
+        companyId: company.id, code: `CUST-${String(i).padStart(4, '0')}`, name: CUSTOMER_NAMES[(i - 1) % CUSTOMER_NAMES.length],
+        phone: `010${String(10000000 + i)}`, email: `customer${i}@example.com`, address: i % 2 ? 'الجيزة' : 'القاهرة', creditLimit: 50000,
       } as any));
     await m.save(Customer, customers);
     await m.query(`INSERT INTO doc_sequences (company_id, kind, year, last_value) VALUES ($1,'CUST',0,25) ON CONFLICT DO NOTHING`, [company.id]);
 
     const suppliers: Supplier[] = [];
     for (let i = 1; i <= 5; i++)
-      suppliers.push(m.create(Supplier, { companyId: company.id, code: `SUP-${String(i).padStart(4, '0')}`, name: `مورد تجريبي ${i}`, phone: `011${String(20000000 + i)}`, address: 'القاهرة' } as any));
+      suppliers.push(m.create(Supplier, { companyId: company.id, code: `SUP-${String(i).padStart(4, '0')}`, name: SUPPLIER_NAMES[(i - 1) % SUPPLIER_NAMES.length], phone: `011${String(20000000 + i)}`, address: 'القاهرة' } as any));
     await m.save(Supplier, suppliers);
     await m.query(`INSERT INTO doc_sequences (company_id, kind, year, last_value) VALUES ($1,'SUP',0,5) ON CONFLICT DO NOTHING`, [company.id]);
 
@@ -90,7 +93,7 @@ async function seedBase(m: EntityManager, accounting: AccountingService, invento
     for (let i = 1; i <= 30; i++) {
       const stock = 100 + i * 3, cost = 60 + i * 15;
       const p = await m.save(Product, m.create(Product, {
-        companyId: company.id, sku: `SKU-${String(i).padStart(4, '0')}`, name: `صنف تجريبي ${i}`,
+        companyId: company.id, sku: `SKU-${String(i).padStart(4, '0')}`, name: PRODUCT_NAMES[(i - 1) % PRODUCT_NAMES.length],
         category: categories[i % categories.length], unit: 'قطعة', price: 100 + i * 25, cost, stockQty: 0, reorderLevel: 15, taxRate: 14,
       } as any));
       await inventory.move(m, { companyId: company.id, productId: p.id, qty: stock, unitCost: cost, type: 'opening', refType: 'product', refId: p.id, date: today, note: 'رصيد افتتاحي' });
@@ -130,7 +133,7 @@ async function seedOpeningInvoices(app: INestApplicationContext, ds: DataSource,
     const customers = await ds.getRepository(Customer).find({ where: { companyId: company.id }, take: 25 });
     const products = await ds.getRepository(Product).find({ where: { companyId: company.id }, take: 30 });
     for (let n = 0; n < count; n++) {
-      const date = new Date(Date.now() - Math.floor(rnd() * 55) * 86400000).toISOString().slice(0, 10);
+      const date = new Date(Date.now() - Math.floor(rnd() * 29) * 86400000).toISOString().slice(0, 10);
       const lines = 1 + Math.floor(rnd() * 3);
       const items = Array.from({ length: lines }, () => ({
         productId: products[Math.floor(rnd() * products.length)].id,
