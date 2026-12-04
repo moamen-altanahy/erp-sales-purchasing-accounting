@@ -2,12 +2,37 @@
   "installCommand": "echo skip",
   "buildCommand": "cd apps/api && npm ci && npm run build && cd ../web && npm ci && npm run build",
   "outputDirectory": "apps/web/dist",
-  "functions": { "api/index.js": { "includeFiles": "apps/api/{dist,node_modules}/**", "maxDuration": 30 } },
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "apps/api/{dist,node_modules}/**",
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/docs", "destination": "/api" },
-    { "source": "/docs/(.*)", "destination": "/api" },
-    { "source": "/docs-json", "destination": "/api" },
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
-  ]
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/docs",
+      "destination": "/api"
+    },
+    {
+      "source": "/docs/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/docs-json",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "build": {
+    "env": {
+      "VITE_ENABLE_PDF": "false"
+    }
+  }
 }

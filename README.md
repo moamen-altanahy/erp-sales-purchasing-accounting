@@ -157,3 +157,8 @@ activity log, backup export and the reports cache.
 - التقارير (ميزان المراجعة، قائمة الدخل، المركز المالي، التدفقات النقدية) تعتمد على القيود المرحلة فقط.
 - الفاتورة الإلكترونية المصرية تُصدَّر بهيكل مصلحة الضرائب لكنها غير موقعة وغير مرسلة.
 - لم يتم تشغيل Docker في بيئة البناء، وتم التحقق من قاعدة البيانات و Redis وواجهة البرمجة مباشرة.
+
+### Invoice PDF
+
+`GET /api/invoices/:id/pdf` renders with headless Chrome (`CHROME_PATH`). The hosted serverless deployment has no Chrome,
+so it is built with `VITE_ENABLE_PDF=false`, which hides the PDF button. Docker and VPS deployments keep it.

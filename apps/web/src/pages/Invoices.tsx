@@ -97,9 +97,11 @@ columns={[
                         ترحيل
                     </button>
                 )}
-                <button className="btn-secondary py-1" onClick={() => printPdf(row.id)}>
-                    PDF
-                </button>
+                {import.meta.env.VITE_ENABLE_PDF !== 'false' && (
+                    <button className="btn-secondary py-1" onClick={() => printPdf(row.id)}>
+                        PDF
+                    </button>
+                )}
             </div>
         ),
     },

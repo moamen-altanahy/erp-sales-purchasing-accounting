@@ -6,3 +6,6 @@ backups/
 *.tgz
 .DS_Store
 coverage/
+.vercel
+.env*
+.vercel
