@@ -1,4 +1,6 @@
 # ERP: Sales, Purchasing and Accounting
+**Live app:** <https://erp-accounting-two.vercel.app>
+
 
 A working ERP for a small trading company: customers, suppliers, products, sales invoices, purchase
 invoices, sales returns, stock movements, payments, double entry accounting, financial statements,
