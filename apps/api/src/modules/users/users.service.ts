@@ -36,19 +36,41 @@ export class UsersService {
     }
 
     private async assertRoleInCompany(roleId: string | undefined, companyId: string) {
-        if (!roleId) return;
+        if (!roleId) return null;
         const role = await this.roles.findOneBy({ id: roleId });
         // a role from another company (or the global Super Admin role) can never be assigned here
         if (!role || role.companyId !== companyId) throw new BadRequestException('الدور غير صالح لهذه الشركة');
+        return role;
     }
 
-    async create(actor: { companyId: string; isSuperAdmin: boolean }, dto: CreateUserDto) {
+    /**
+     * Assigning a role hands out every permission that role carries, so the granter must already
+     * hold them all. Without this, a narrow custom role with users.write could be used to award
+     * the company-manager role (or any wider role) to someone, including the granter.
+     */
+    private assertRoleGrantable(
+        actor: { isSuperAdmin: boolean; permissions: string[] },
+        role: { name: string; permissions: string[] } | null,
+    ) {
+        if (!role) return;
+        if (actor.isSuperAdmin) return;
+        const held = actor.permissions || [];
+        const over = (role.permissions || []).filter((p) => !held.includes(p));
+        if (over.length) {
+            throw new ForbiddenException(
+                `لا يمكنك منح دور "${role.name}" لأنه يحتوي صلاحيات لا تملكها: ${over.join(', ')}`,
+            );
+        }
+    }
+
+    async create(actor: { companyId: string; isSuperAdmin: boolean; permissions: string[] }, dto: CreateUserDto) {
         let companyId = actor.companyId;
         if (dto.companyId && dto.companyId !== actor.companyId) {
             if (!actor.isSuperAdmin) throw new ForbiddenException('لا يمكن إنشاء مستخدم في شركة أخرى');
             companyId = dto.companyId;
         }
-        await this.assertRoleInCompany(dto.roleId, companyId);
+        const role = await this.assertRoleInCompany(dto.roleId, companyId);
+        this.assertRoleGrantable(actor, role);
         const exists = await this.users.findOneBy({ email: dto.email.toLowerCase().trim() });
         if (exists) throw new ConflictException('البريد مستخدم بالفعل');
         const user = this.users.create({
@@ -64,13 +86,14 @@ export class UsersService {
         return saved;
     }
 
-    async update(actor: { companyId: string; isSuperAdmin: boolean }, id: string, dto: UpdateUserDto) {
+    async update(actor: { companyId: string; isSuperAdmin: boolean; permissions: string[] }, id: string, dto: UpdateUserDto) {
         const companyId = actor.companyId;
         const user = await this.users.findOneBy({ id, companyId });
         if (!user) throw new NotFoundException('المستخدم غير موجود');
         if (user.isSuperAdmin && !actor.isSuperAdmin) throw new ForbiddenException('لا يمكن تعديل مدير النظام');
         if (dto.roleId !== undefined) {
-            await this.assertRoleInCompany(dto.roleId, user.companyId);
+            const role = await this.assertRoleInCompany(dto.roleId, user.companyId);
+            this.assertRoleGrantable(actor, role);
             user.roleId = dto.roleId;
         }
         if (dto.password) user.passwordHash = await bcrypt.hash(dto.password, 10);
