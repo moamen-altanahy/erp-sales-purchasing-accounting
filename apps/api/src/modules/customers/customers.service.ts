@@ -21,8 +21,8 @@ export class CustomersService {
             where,
             order: { name: 'ASC' },
 
-            skip: (p.page - 1) * p.limit,
-            take: p.limit,
+            skip: (p.page - 1) * Math.min(p.limit, 100),
+            take: Math.min(p.limit, 100),
 
         });
         return { items, total, page: p.page, limit: p.limit };

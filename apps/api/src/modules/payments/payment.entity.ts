@@ -9,6 +9,7 @@ export type PaymentMethod = 'cash' | 'bank' | 'card' | 'cheque';
 
 @Entity('payments')
 @Index(['companyId', 'number'], { unique: true })
+@Index(['companyId', 'date'])
 
 export class Payment extends TenantEntity {
     @Column()

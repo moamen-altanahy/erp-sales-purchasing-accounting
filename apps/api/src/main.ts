@@ -6,9 +6,11 @@ import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { runSeed } from './seed/seed';
+import { requestContext } from './common/middleware/request-context.middleware';
 
 export async function createApp() {
     const app = await NestFactory.create(AppModule, { cors: true });
+    app.use(requestContext);
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
          new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: false }),

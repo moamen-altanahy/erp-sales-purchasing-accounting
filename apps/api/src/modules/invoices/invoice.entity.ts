@@ -18,6 +18,8 @@ export type InvoiceStatus =
 @Entity('invoices')
 
 @Index(['companyId', 'number'], { unique: true })
+@Index(['companyId', 'date'])
+@Index(['companyId', 'status'])
 export class Invoice extends TenantEntity {
 
     @Column() number: string;

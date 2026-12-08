@@ -23,7 +23,7 @@ export class ProductsService {
     if (p.q) where.name = ILike(`%${p.q}%`);
     const [items, total] = await this.repo.findAndCount({
       where, order: { name: 'ASC' },
-      skip: (p.page - 1) * p.limit, take: p.limit,
+      skip: (p.page - 1) * Math.min(p.limit, 100), take: Math.min(p.limit, 100),
     });
     return { items, total, page: p.page, limit: p.limit };
   }
