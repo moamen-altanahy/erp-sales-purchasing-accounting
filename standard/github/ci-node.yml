@@ -77,6 +77,8 @@ jobs:
           LOAD_CONCURRENCY: '15'
           LOAD_OUT: load-results.json
         run: node scripts/load-test.mjs
+      - name: Match the psql client to the server version
+        run: sudo apt-get install -y postgresql-client-16
       - name: Backup and restore drill
         env:
           PGDATABASE: erp_db

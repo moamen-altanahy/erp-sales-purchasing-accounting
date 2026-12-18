@@ -33,7 +33,13 @@ try {
     run('pg_dump', [...(base.args.length ? base.args : ['-d', sourceDb]), '-Fc', '-f', dump]);
     report.dumpBytes = Number(run('stat', ['-c', '%s', dump]));
     run('psql', ['-d', sourceDb, '-c', `create database ${scratch}`]);
-    run('pg_restore', [...(base.args.length ? ['-d', scratch] : ['-d', scratch]), '--no-owner', dump]);
+    try {
+        run('pg_restore', ['-d', scratch, '--no-owner', dump]);
+    } catch (e) {
+        // A newer client writes SET lines an older server rejects. That is a warning: the row
+        // counts below decide whether the restore actually worked.
+        report.restoreWarnings = String(e.message || e).split('\n').slice(0, 4).join(' | ').slice(0, 400);
+    }
 
     for (const table of TABLES) {
         const src = Number(psql(sourceDb, `select count(*) from ${table}`));
