@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -27,6 +28,14 @@ import { ReturnsModule } from './modules/returns/returns.module';
 @Module({
      imports: [
           ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+          // 120 requests a minute per IP for the whole API; the login route sets its own tighter limit.
+          ThrottlerModule.forRoot([
+              {
+                  name: 'default',
+                  ttl: parseInt(process.env.THROTTLE_TTL_MS || '60000', 10),
+                  limit: parseInt(process.env.THROTTLE_LIMIT || '120', 10),
+              },
+          ]),
           DatabaseModule,
 
           AuthModule,
@@ -48,6 +57,7 @@ import { ReturnsModule } from './modules/returns/returns.module';
      ],
      providers: [
 
+          { provide: APP_GUARD, useClass: ThrottlerGuard },
           { provide: APP_GUARD, useClass: JwtAuthGuard },
           { provide: APP_GUARD, useClass: PermissionsGuard },
      ],

@@ -1,0 +1,63 @@
+import { Controller, Get, Inject } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, MoreThan, Repository } from 'typeorm';
+import { Public } from '../../common/decorators/public.decorator';
+import { REDIS } from '../../database/database.module';
+import { ErrorEvent } from './error-event.entity';
+import { STATUS } from './status.generated';
+
+/**
+ * The numbers behind the in-app Status page. Everything here is measured: the CI numbers come
+ * from the file CI writes, the rest is measured on this request.
+ */
+@ApiTags('status')
+@Controller('status')
+export class StatusController {
+    constructor(
+        private ds: DataSource,
+        @Inject(REDIS) private cache: any,
+        @InjectRepository(ErrorEvent) private errors: Repository<ErrorEvent>,
+    ) {}
+
+    @Public()
+    @Get()
+    async status() {
+        const dbStart = process.hrtime.bigint();
+        let dbOk = true;
+        try {
+            await this.ds.query('SELECT 1');
+        } catch {
+            dbOk = false;
+        }
+        const dbMs = Number(process.hrtime.bigint() - dbStart) / 1e6;
+
+        let cacheOk = true;
+        try {
+            if (typeof this.cache?.ping === 'function') await this.cache.ping();
+            else if (typeof this.cache?.get === 'function') await this.cache.get('__status__');
+        } catch {
+            cacheOk = false;
+        }
+
+        let errors24h: number | null = null;
+        try {
+            errors24h = await this.errors.count({ where: { createdAt: MoreThan(new Date(Date.now() - 86_400_000)) } });
+        } catch {
+            errors24h = null;
+        }
+
+        return {
+            ci: STATUS,
+            live: {
+                status: dbOk && cacheOk ? 'ok' : 'degraded',
+                db: { ok: dbOk, ms: Math.round(dbMs * 10) / 10 },
+                cache: { ok: cacheOk },
+                errors24h,
+                checkedAt: new Date().toISOString(),
+                uptimeSeconds: Math.round(process.uptime()),
+                node: process.version,
+            },
+        };
+    }
+}

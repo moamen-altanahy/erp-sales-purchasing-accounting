@@ -18,6 +18,7 @@ import {
     X,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { Activity } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 
 const menu = [
@@ -37,6 +38,7 @@ const menu = [
     { to: '/journal', label: 'القيود اليومية', icon: FileText, permission: 'entries.read' },
     { to: '/reports', label: 'التقارير والتحليلات', icon: BarChart3, permission: 'reports.sales' },
     { to: '/activity', label: 'سجل النشاط', icon: History, permission: 'audit.read' },
+    { to: '/status', label: 'حالة النظام', icon: Activity, permission: '' },
 ];
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -64,7 +66,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
                 <nav className="space-y-1 overflow-y-auto p-3 pb-16">
                     {menu
-                        .filter((item) => can(item.permission))
+                        .filter((item) => item.permission === '' || can(item.permission))
                         .map((item) => {
                             const Icon = item.icon;
                             return (

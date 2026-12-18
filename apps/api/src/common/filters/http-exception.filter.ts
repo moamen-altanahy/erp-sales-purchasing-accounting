@@ -1,4 +1,5 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import { logJson } from '../logger';
 
 /** Postgres error codes that are really the caller's fault, mapped to a status instead of a 500. */
 const PG_STATUS: Record<string, { status: number; message: string }> = {
@@ -11,7 +12,6 @@ const PG_STATUS: Record<string, { status: number; message: string }> = {
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-    private logger = new Logger('Exception');
 
     catch(exception: any, host: ArgumentsHost) {
         const ctx = host.switchToHttp();
@@ -36,7 +36,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
         if (status >= 500) message = 'خطأ غير متوقع، حاول مرة أخرى';
 
         if (status >= 500) {
-            this.logger.error(`[${requestId || '-'}] ${req?.method} ${req?.url} :: ${exception?.stack || exception?.message}`);
+            logJson('error', 'unhandled', {
+                requestId,
+                method: req?.method,
+                path: req?.url,
+                status,
+                stack: (exception?.stack || exception?.message || '').split('\n').slice(0, 6).join(' | '),
+            });
         }
 
         res.status(status).json({

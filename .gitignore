@@ -9,3 +9,9 @@ coverage/
 .vercel
 .env*
 .vercel
+
+coverage/
+test-results.json
+load-results.json
+drill.json
+e2e.log

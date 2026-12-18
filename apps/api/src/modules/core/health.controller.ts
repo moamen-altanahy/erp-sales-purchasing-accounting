@@ -1,0 +1,54 @@
+import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { DataSource } from 'typeorm';
+import { Public } from '../../common/decorators/public.decorator';
+import { REDIS } from '../../database/database.module';
+import { logJson } from '../../common/logger';
+
+const STARTED_AT = Date.now();
+const VERSION = process.env.APP_VERSION || '1.1.0';
+const COMMIT = process.env.GIT_COMMIT || 'dev';
+
+/** Liveness and readiness in one call: the process, the database and the cache. */
+@ApiTags('health')
+@Controller('health')
+export class HealthController {
+    constructor(private ds: DataSource, @Inject(REDIS) private cache: any) {}
+
+    @Public()
+    @Get()
+    async check(@Res({ passthrough: true }) res: any) {
+        const checks: Record<string, any> = {};
+
+        const dbStart = Date.now();
+        try {
+            await this.ds.query('SELECT 1');
+            checks.db = { ok: true, ms: Date.now() - dbStart };
+        } catch (e) {
+            checks.db = { ok: false, ms: Date.now() - dbStart, error: String(e?.message || e) };
+        }
+
+        const cacheStart = Date.now();
+        try {
+            const isRedis = typeof this.cache?.ping === 'function';
+            if (isRedis) await this.cache.ping();
+            else if (typeof this.cache?.get === 'function') await this.cache.get('__health__');
+            checks.cache = { ok: true, ms: Date.now() - cacheStart, driver: isRedis ? 'redis' : 'memory' };
+        } catch (e) {
+            checks.cache = { ok: false, ms: Date.now() - cacheStart, error: String(e?.message || e) };
+        }
+
+        const ok = Object.values(checks).every((c: any) => c.ok);
+        if (!ok) {
+            res.status(503);
+            logJson('error', 'health_failed', { checks });
+        }
+        return {
+            status: ok ? 'ok' : 'degraded',
+            version: VERSION,
+            commit: COMMIT,
+            uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
+            checks,
+        };
+    }
+}

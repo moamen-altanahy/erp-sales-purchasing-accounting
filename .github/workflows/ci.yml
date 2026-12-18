@@ -1,0 +1,119 @@
+name: CI
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp_pass
+          POSTGRES_DB: erp_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U erp" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USER: erp
+      DB_PASS: erp_pass
+      DB_NAME: erp_db
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      JWT_SECRET: ci_secret_not_a_real_one
+      SEED_ON_BOOT: 'true'
+      SEED_INVOICES: '40'
+      THROTTLE_LIMIT: '100000'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - name: Install
+        working-directory: apps/api
+        run: npm ci
+      - name: Build (type check)
+        working-directory: apps/api
+        run: npx tsc -p tsconfig.json
+      - name: Unit and integration tests with coverage
+        working-directory: apps/api
+        run: RUN_INTEGRATION=1 npx jest --coverage --json --outputFile=test-results.json
+      - name: Start the API
+        working-directory: apps/api
+        run: |
+          node dist/main.js > /tmp/api.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://127.0.0.1:3000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "API did not become healthy"; tail -50 /tmp/api.log; exit 1
+      - name: End-to-end suite against the running API
+        run: node tests/api.e2e.mjs 2>&1 | tee e2e.log
+      - name: Load test (p95 budget 2000 ms)
+        env:
+          LOAD_URL: http://127.0.0.1:3000/api/health
+          LOAD_REQUESTS: '300'
+          LOAD_CONCURRENCY: '15'
+          LOAD_OUT: load-results.json
+        run: node scripts/load-test.mjs
+      - name: Backup and restore drill
+        env:
+          PGDATABASE: erp_db
+        run: node scripts/backup-restore-drill.mjs | tee drill.json
+      - name: Write the status numbers from this run
+        run: |
+          node scripts/status-report.mjs \
+            --coverage apps/api/coverage/coverage-summary.json \
+            --jest apps/api/test-results.json \
+            --load load-results.json \
+            --e2e-log e2e.log \
+            --out apps/api/src/status/status.generated.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-results
+          path: |
+            apps/api/coverage
+            e2e.log
+            load-results.json
+            drill.json
+      - name: Commit the status file so the deployment shows this run
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          git config user.name "ci-status"
+          git config user.email "ci-status@users.noreply.github.com"
+          git add apps/api/src/status/status.generated.ts
+          git diff --staged --quiet || git commit -m "chore(status): numbers from run ${{ github.run_id }} [skip ci]"
+          git push
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - working-directory: apps/web
+        run: npm ci
+      - working-directory: apps/web
+        run: npm run build

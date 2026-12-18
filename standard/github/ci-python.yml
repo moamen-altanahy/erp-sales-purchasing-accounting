@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      RATE_LIMIT: '100000'
+      APP_VERSION: '1.1.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov coverage
+      - name: Tests with coverage
+        run: |
+          coverage run -m pytest -q --junitxml=junit.xml
+          coverage json -o coverage.json
+          coverage report
+      - name: Start the app
+        run: |
+          python app.py > /tmp/app.log 2>&1 &
+          for i in $(seq 1 45); do
+            curl -sf http://127.0.0.1:5000/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "app did not become healthy"; tail -40 /tmp/app.log; exit 1
+      - name: Load test (p95 budget 2000 ms)
+        env:
+          LOAD_URL: http://127.0.0.1:5000/health
+          LOAD_REQUESTS: '200'
+          LOAD_CONCURRENCY: '10'
+          LOAD_OUT: load-results.json
+        run: node scripts/load-test.mjs
+      - name: Status numbers from this run
+        run: python status_report.py --coverage coverage.json --junit junit.xml --load load-results.json --out status.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-results
+          path: |
+            coverage.json
+            junit.xml
+            load-results.json
+            status.json

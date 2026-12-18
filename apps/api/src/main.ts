@@ -10,6 +10,8 @@ import { requestContext } from './common/middleware/request-context.middleware';
 
 export async function createApp() {
     const app = await NestFactory.create(AppModule, { cors: true });
+    // Behind the Vercel proxy and Nginx, so req.ip and the rate limiter see the real client.
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
     app.use(requestContext);
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
