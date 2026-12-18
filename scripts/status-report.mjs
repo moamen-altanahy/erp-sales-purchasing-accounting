@@ -31,9 +31,15 @@ const assertions = (jest?.testResults || []).flatMap((f) => f.assertionResults |
 const securityTests = assertions.filter((a) => /^security:/i.test(a.title || ''));
 const securityProven = securityTests.length > 0 && securityTests.every((a) => a.status === 'passed');
 
-const unit = jest?.numPassedTests ?? 0;
+// Unit and integration are counted from the file each test came from, never guessed: the suite runs
+// test/integration/* against a real database and everything else is a unit test.
+const isIntegration = (file) => /[\\/]test[\\/]integration[\\/]/.test(file?.name || '');
+const passedIn = (files) => files.flatMap((f) => f.assertionResults || []).filter((a) => a.status === 'passed').length;
+const jestFiles = jest?.testResults || [];
+const integration = passedIn(jestFiles.filter(isIntegration));
+const unit = passedIn(jestFiles.filter((f) => !isIntegration(f)));
 const unitFailed = jest?.numFailedTests ?? 0;
-const total = unit + e2ePassed;
+const total = unit + integration + e2ePassed;
 const whatsNew = readJson(whatsNewPath)?.items ?? [];
 // one definition of the run URL: the status file and the evidence links must agree on it
 const runUrl = process.env.GITHUB_RUN_ID
@@ -51,10 +57,10 @@ const status = {
         : null,
     tests: {
         unit,
-        integration: 0,
+        integration,
         e2e: e2ePassed,
         total,
-        passed: unit + e2ePassed,
+        passed: unit + integration + e2ePassed,
         failed: unitFailed + e2eFailed,
     },
     coverage: {

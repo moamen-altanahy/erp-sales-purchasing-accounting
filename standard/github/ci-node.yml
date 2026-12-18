@@ -82,12 +82,23 @@ jobs:
       - name: Backup and restore drill
         env:
           PGDATABASE: erp_db
+          # The script writes the same JSON to this file; the step is never piped, so the drill's
+          # own exit code decides whether the build passes.
+          DRILL_OUT: drill.json
+        run: node scripts/backup-restore-drill.mjs
+      - name: Check the staging environment
+        id: staging
         run: |
-          set -o pipefail
-          node scripts/backup-restore-drill.mjs | tee drill.json
+          URL="${{ vars.STAGING_URL }}"
+          if [ -z "$URL" ]; then echo "url=" >> "$GITHUB_OUTPUT"; echo "no staging url configured"; exit 0; fi
+          code=$(curl -s -o /tmp/staging-health.json -w '%{http_code}' -m 15 "$URL/api/health" || true)
+          echo "staging /api/health answered $code"
+          # The status page shows the staging URL only when this check answered: a URL is evidence,
+          # a configured variable is not.
+          if [ "$code" = "200" ]; then echo "url=$URL" >> "$GITHUB_OUTPUT"; else echo "url=" >> "$GITHUB_OUTPUT"; fi
       - name: Write the status numbers from this run
         env:
-          STAGING_URL: ${{ vars.STAGING_URL }}
+          STAGING_URL: ${{ steps.staging.outputs.url }}
           EVIDENCE_SECURITY: https://github.com/${{ github.repository }}/blob/main/apps/api/src/common/middleware/request-context.middleware.ts
           EVIDENCE_MONITORING: https://erp-accounting-two.vercel.app/api/health
           EVIDENCE_DOCS: https://github.com/${{ github.repository }}/tree/main/docs
