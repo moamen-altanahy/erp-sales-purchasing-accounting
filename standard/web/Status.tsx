@@ -14,6 +14,7 @@ type Status = {
         load: { p95Ms: number | null; requests: number; errors: number };
         drill: { ok: boolean; dumpBytes: number; tablesCompared: number; tablesMatched: number } | null;
         staging: { url: string | null; healthUrl: string | null; checkedAt: string | null };
+        security?: { proven: boolean; tests: number; titles: string[] };
         evidence: Evidence;
         whatsNew: string[];
     };
@@ -97,9 +98,12 @@ export default function Status() {
         },
         {
             title: '٥. الأمان وسجل التدقيق',
-            value: `صلاحيات لكل مسار · حد للطلبات لكل عنوان · سجل تدقيق للعمليات · ترويسات أمان`,
-            detail: `أخطاء آخر 24 ساعة: ${live.errors24h ?? '—'} · حد تسجيل الدخول أضيق من بقية المسارات`,
+            value: ci.security?.proven ? `${ci.security.tests} اختبارات تثبت الرفض وصف التدقيق` : null,
+            detail: ci.security?.proven
+                ? `صلاحيات لكل مسار · سجل تدقيق يكتب من فعل ماذا وعلى أي سجل ومتى ومن أي عنوان وبرقم الطلب · أخطاء آخر 24 ساعة: ${live.errors24h ?? '—'}`
+                : 'الصلاحيات والحدود والترويسات موجودة، لكن لا يوجد بعد اختبار يثبت رفض سجل شركة أخرى وكتابة صف تدقيق كامل.',
             link: ci.evidence.security,
+            pending: 'ينتظر تشغيل اختبارات الأمان في خط الإنتاج.',
         },
         {
             title: '٦. الأداء المقاس',

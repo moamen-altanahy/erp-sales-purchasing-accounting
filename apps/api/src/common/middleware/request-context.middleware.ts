@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { logJson } from '../logger';
+import { requestStore } from '../request-store';
 
 /**
  * One id shared by the response, the logs and any error body; the security headers in one place;
@@ -45,5 +46,5 @@ export function requestContext(req: any, res: any, next: () => void) {
         });
     });
 
-    next();
+    requestStore.run({ requestId: id, ip: req.ip }, next);
 }

@@ -156,6 +156,54 @@ describeIf('ERP API (integration)', () => {
         });
     });
 
+    describe('security: the two proofs the status page needs', () => {
+        it('security: refuses a record that belongs to another company', async () => {
+            const nile = await request(http).post('/api/auth/login').send({ email: 'nile.manager@erp.local', password: 'Admin@123' });
+            const alex = await request(http).post('/api/auth/login').send({ email: 'alex.manager@erp.local', password: 'Admin@123' });
+            const nileToken = nile.body.data.accessToken;
+            const alexToken = alex.body.data.accessToken;
+            const alexCustomers = await request(http).get('/api/customers?limit=1').set('Authorization', `Bearer ${alexToken}`);
+            const foreignId = alexCustomers.body.data.items[0].id;
+            const read = await request(http).get(`/api/customers/${foreignId}`).set('Authorization', `Bearer ${nileToken}`);
+            expect([403, 404]).toContain(read.status);
+            const write = await request(http).patch(`/api/customers/${foreignId}`).set('Authorization', `Bearer ${nileToken}`).send({ name: 'should not land' });
+            expect([403, 404]).toContain(write.status);
+        });
+
+        it('security: writes an audit row with who, what, which record, ip and request id', async () => {
+            const products = await request(http).get('/api/products?limit=1').set('Authorization', `Bearer ${token}`);
+            const customers = await request(http).get('/api/customers?limit=1').set('Authorization', `Bearer ${token}`);
+            const created = await request(http)
+                .post('/api/invoices')
+                .set('Authorization', `Bearer ${token}`)
+                .set('X-Request-ID', 'audit-proof-1')
+                .send({ customerId: customers.body.data.items[0].id, date: new Date().toISOString().slice(0, 10), items: [{ productId: products.body.data.items[0].id, quantity: 1, unitPrice: 10 }] });
+            expect(created.status).toBe(201);
+            const logs = await request(http).get('/api/activity-logs?limit=10').set('Authorization', `Bearer ${token}`);
+            const rows = logs.body.data.items || logs.body.data;
+            const row = rows.find((r: any) => r.entityId === created.body.data.id && r.action === 'invoice.create');
+            expect(row).toBeTruthy();
+            expect(row.userId).toBeTruthy();
+            expect(row.userName).toBeTruthy();
+            expect(row.entityType).toBe('invoice');
+            expect(row.requestId).toBe('audit-proof-1');
+            expect(row.ip).toBeTruthy();
+            expect(row.createdAt).toBeTruthy();
+        });
+
+        it('security: the audit log cannot be written or edited through the API', async () => {
+            const post = await request(http).post('/api/activity-logs').set('Authorization', `Bearer ${token}`).send({ action: 'forged' });
+            expect([404, 405]).toContain(post.status);
+            const del = await request(http).delete('/api/activity-logs/00000000-0000-0000-0000-000000000000').set('Authorization', `Bearer ${token}`);
+            expect([404, 405]).toContain(del.status);
+        });
+
+        it('security: a normal user cannot read the audit log', async () => {
+            const res = await request(http).get('/api/activity-logs').set('Authorization', `Bearer ${salesToken}`);
+            expect(res.status).toBe(403);
+        });
+    });
+
     describe('rate limiting', () => {
         it('answers 429 once the login limit is passed', async () => {
             let sawTooMany = false;

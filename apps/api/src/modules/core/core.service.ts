@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import Redis from 'ioredis';
 import { REDIS } from '../../database/database.module';
 import { ActivityLog } from './activity-log.entity';
+import { requestStore } from '../../common/request-store';
 
 @Injectable()
 export class CoreService {
@@ -65,6 +66,8 @@ export class CoreService {
         entityId,
         summary,
         meta,
+        ip: requestStore.getStore()?.ip,
+        requestId: requestStore.getStore()?.requestId,
       }),
     );
   }
