@@ -26,6 +26,10 @@
       "destination": "/api"
     },
     {
+      "source": "/status",
+      "destination": "/status.html"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
