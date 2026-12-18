@@ -1,6 +1,7 @@
 // Turns the real test, coverage and load output into the file the Status page reads.
 // Nothing here is typed by hand: every number comes from a runner or is left at zero.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const arg = (name, fallback) => {
     const i = process.argv.indexOf(`--${name}`);
@@ -67,5 +68,6 @@ const ts = `/**
  */
 export const STATUS = ${JSON.stringify(status, null, 4)};
 `;
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, ts);
 console.log(`status written to ${out}: ${total} tests, coverage lines ${status.coverage.lines}%`);
