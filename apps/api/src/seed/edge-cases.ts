@@ -56,6 +56,17 @@ export async function seedEdgeCases(app: INestApplicationContext, ds: DataSource
             } as any));
             await inventory.move(m, { companyId: nile.id, productId: low.id, qty: 3, unitCost: 700, type: 'opening', refType: 'product', refId: low.id, date: day(200), note: 'رصيد افتتاحي' });
 
+            // 2b. A read-only demo account the guided demo signs in as, so a visitor watches a real
+            // refusal instead of reading about it.
+            const visitorRole = await m.save(Role, m.create(Role, {
+                companyId: nile.id, name: 'visitor', permissions: ['dashboard.view'], isSystem: false,
+            } as any));
+            const hash = (await m.query("SELECT password_hash FROM users WHERE email = 'admin@erp.local'"))[0].password_hash;
+            await m.save(User, m.create(User, {
+                companyId: nile.id, email: 'demo.viewer@erp.local', passwordHash: hash,
+                fullName: 'Demo visitor', roleId: visitorRole.id,
+            } as any));
+
             // 3. A customer whose credit limit is already used up.
             const tight = await m.save(Customer, m.create(Customer, {
                 companyId: nile.id, code: 'CUST-EDGE-1', name: 'عميل عند حد الائتمان', phone: '01099999991', email: 'limit@example.com', address: 'المنصورة', creditLimit: 1000,

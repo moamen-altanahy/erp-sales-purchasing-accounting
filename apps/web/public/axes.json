@@ -1,0 +1,27 @@
+{
+  "staging": {
+    "status": "pending",
+    "reason": "the staging branch deploys a preview build, but it has no database of its own yet, so staging is not offered",
+    "value": "not deployed yet"
+  },
+  "security": {
+    "status": "verified",
+    "value": "roles and permissions per company, per-route guards, a rate limit with Retry-After, security headers, and an activity log row for every create, update, post, cancel and payment",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/docs/ARCHITECTURE.md"
+  },
+  "monitoring": {
+    "status": "verified",
+    "value": "health with database and cache checks, JSON logs with request ids, and a restore drill that compares row counts table by table",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/scripts/backup-restore-drill.mjs"
+  },
+  "docs": {
+    "status": "verified",
+    "value": "architecture, decisions, runbook, case study, the standard",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs"
+  },
+  "seed_data": {
+    "status": "verified",
+    "value": "two companies, 25 customers, 5 suppliers, 30 products each and a set of invoices, seeded idempotently, plus the refusal and rollback cases covered by the end-to-end suite",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/README.md"
+  }
+}
