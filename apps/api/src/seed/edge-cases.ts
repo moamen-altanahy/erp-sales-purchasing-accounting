@@ -99,8 +99,8 @@ export async function seedEdgeCases(app: INestApplicationContext, ds: DataSource
                 }
 
                 // 8. A customer at the credit limit, with an invoice that fills it.
-                const limitInv = await invoices.create(user, { customerId: tight.id, date: day(5), items: [{ productId: zero.id, quantity: 1 }] } as any);
                 try {
+                    const limitInv = await invoices.create(user, { customerId: tight.id, date: day(5), items: [{ productId: zero.id, quantity: 1 }] } as any);
                     await invoices.post(user, limitInv.id);
                 } catch (e: any) {
                     logger.log(`edge seed: credit-limit invoice refused as expected (${e.message})`);

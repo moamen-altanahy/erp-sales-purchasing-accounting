@@ -17,7 +17,7 @@ type Status = {
         evidence: Evidence;
         whatsNew: string[];
     };
-    live: { status: string; db: { ok: boolean; ms: number }; cache: { ok: boolean }; errors24h: number | null; checkedAt: string; uptimeSeconds: number; node: string };
+    live: { status: string; db: { ok: boolean; ms: number }; cache: { ok: boolean }; errors24h: number | null; checkedAt: string; uptimeSeconds: number; node: string; buildCommit?: string; buildBranch?: string };
 };
 
 const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
@@ -75,8 +75,16 @@ export default function Status() {
         },
         {
             title: '٣. التكامل المستمر وآخر تشغيل',
-            value: ci.generated ? `الالتزام ${ci.commit.slice(0, 7)} على ${ci.branch}` : null,
-            detail: ci.generated && ci.generatedAt ? new Date(ci.generatedAt).toLocaleString('ar-EG') : undefined,
+            value: ci.generated ? `أرقام الالتزام ${ci.commit.slice(0, 7)} على ${ci.branch}` : null,
+            detail: [
+                ci.generated && ci.generatedAt ? new Date(ci.generatedAt).toLocaleString('ar-EG') : null,
+                live.buildCommit ? `النسخة المنشورة الآن ${live.buildCommit.slice(0, 7)}` : null,
+                live.buildCommit && ci.generated && live.buildCommit.slice(0, 7) !== ci.commit.slice(0, 7)
+                    ? 'الأرقام أقدم من النسخة المنشورة ببناء واحد: تُكتب في نهاية التشغيل ثم تُنشر بعده.'
+                    : 'الأرقام والنسخة المنشورة من نفس الالتزام.',
+            ]
+                .filter(Boolean)
+                .join(' · '),
             link: ci.evidence.ci,
             pending: 'لم يُسجَّل تشغيل بعد.',
         },

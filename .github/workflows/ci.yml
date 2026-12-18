@@ -69,7 +69,9 @@ jobs:
           done
           echo "API did not become healthy"; tail -50 /tmp/api.log; exit 1
       - name: End-to-end suite against the running API
-        run: node tests/api.e2e.mjs 2>&1 | tee e2e.log
+        run: |
+          set -o pipefail
+          node tests/api.e2e.mjs 2>&1 | tee e2e.log
       - name: Load test (p95 budget 2000 ms)
         env:
           LOAD_URL: http://127.0.0.1:3000/api/health
@@ -80,7 +82,9 @@ jobs:
       - name: Backup and restore drill
         env:
           PGDATABASE: erp_db
-        run: node scripts/backup-restore-drill.mjs | tee drill.json
+        run: |
+          set -o pipefail
+          node scripts/backup-restore-drill.mjs | tee drill.json
       - name: Write the status numbers from this run
         env:
           STAGING_URL: ${{ vars.STAGING_URL }}
