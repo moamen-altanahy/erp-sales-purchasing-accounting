@@ -135,3 +135,25 @@ No AI tools or assistants named. No "practice", "sample", "training", "demo" or 
 in English or Arabic. No customer data, no shared credentials, no real personal data in the seed.
 The only site URL is `https://moamen-altanahy.github.io/`. Case studies describe the engineering,
 not the tooling that produced it.
+
+---
+
+## 7. Known trap: the SPA catch-all swallows the status route
+
+A web app deployed behind a catch-all rewrite (`"source": "/((?!assets/).*)"` to `/index.html`, or
+`"routes": [{"src": "/(.*)", "dest": "..."}]`) sends `/status` to the app shell. On an app with a
+login, the visitor gets the login screen; on a static page, a blank app. Every API check still
+passes, because `/api/status` answers - only a browser shows the problem.
+
+**What to do:** the status route goes **above** the catch-all in `vercel.json`, and the status page is
+part of the web build, not an API route:
+
+```json
+"rewrites": [
+  { "source": "/status", "destination": "/status.html" },
+  { "source": "/((?!assets/).*)", "destination": "/index.html" }
+]
+```
+
+`status.html` lives in the web app's public directory, so the bundler ships it. Check it by opening
+`/status` in a browser with no session, not with curl alone: curl sees a 200 for the app shell too.
