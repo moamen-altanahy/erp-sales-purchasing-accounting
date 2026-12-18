@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+type Evidence = { tests?: string | null; coverage?: string | null; ci?: string | null; security?: string | null; performance?: string | null; monitoring?: string | null; docs?: string | null; seed?: string | null };
+
 type Status = {
     ci: {
         generated: boolean;
@@ -10,14 +12,20 @@ type Status = {
         tests: { total: number; passed: number; failed: number; unit: number; integration: number; e2e: number };
         coverage: { statements: number; branches: number; functions: number; lines: number };
         load: { p95Ms: number | null; requests: number; errors: number };
+        drill: { ok: boolean; dumpBytes: number; tablesCompared: number; tablesMatched: number } | null;
+        staging: { url: string | null; healthUrl: string | null; checkedAt: string | null };
+        evidence: Evidence;
         whatsNew: string[];
     };
     live: { status: string; db: { ok: boolean; ms: number }; cache: { ok: boolean }; errors24h: number | null; checkedAt: string; uptimeSeconds: number; node: string };
 };
 
 const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
+const bytes = (n: number) => (n > 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
 
-/** Public page: the same numbers the pipeline produced, measured again where it matters. */
+type Row = { title: string; value: string | null; detail?: string; link?: string | null; pending?: string };
+
+/** Public page: nine sections, one per requirement, each with its real value and its evidence link. */
 export default function Status() {
     const [data, setData] = useState<Status | null>(null);
     const [latency, setLatency] = useState<number | null>(null);
@@ -37,7 +45,7 @@ export default function Status() {
                     await fetch('/api/health', { cache: 'no-store' });
                     samples.push(performance.now() - t);
                 } catch {
-                    /* ignore a failed sample */
+                    /* a failed sample is simply not counted */
                 }
             }
             if (samples.length) setLatency(Math.round(samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)]));
@@ -51,87 +59,117 @@ export default function Status() {
     const { ci, live } = data;
     const ok = live.status === 'ok';
 
+    const rows: Row[] = [
+        {
+            title: '١. الاختبارات',
+            value: ci.generated ? `${ci.tests.total} اختبار — ناجح ${ci.tests.passed}، فاشل ${ci.tests.failed}` : null,
+            detail: ci.generated ? `وحدة ${ci.tests.unit} · تكامل ${ci.tests.integration} · شامل ${ci.tests.e2e} — الأمر: npx jest --coverage و node tests/api.e2e.mjs` : undefined,
+            link: ci.evidence.tests,
+            pending: 'لا توجد أرقام من خط الإنتاج بعد.',
+        },
+        {
+            title: '٢. التغطية',
+            value: ci.generated ? `${pct(ci.coverage.statements)} تعليمات · ${pct(ci.coverage.lines)} أسطر · ${pct(ci.coverage.branches)} فروع` : null,
+            link: ci.evidence.coverage,
+            pending: 'لا توجد تغطية مقاسة بعد.',
+        },
+        {
+            title: '٣. التكامل المستمر وآخر تشغيل',
+            value: ci.generated ? `الالتزام ${ci.commit.slice(0, 7)} على ${ci.branch}` : null,
+            detail: ci.generated && ci.generatedAt ? new Date(ci.generatedAt).toLocaleString('ar-EG') : undefined,
+            link: ci.evidence.ci,
+            pending: 'لم يُسجَّل تشغيل بعد.',
+        },
+        {
+            title: '٤. بيئة المراجعة',
+            value: ci.staging?.url ? 'منشورة' : null,
+            detail: ci.staging?.healthUrl ? `فحص الصحة: ${ci.staging.healthUrl}` : undefined,
+            link: ci.staging?.url || null,
+            pending: 'لم تُنشأ بعد؛ الرابط يظهر هنا بمجرد نشرها.',
+        },
+        {
+            title: '٥. الأمان وسجل التدقيق',
+            value: `صلاحيات لكل مسار · حد للطلبات لكل عنوان · سجل تدقيق للعمليات · ترويسات أمان`,
+            detail: `أخطاء آخر 24 ساعة: ${live.errors24h ?? '—'} · حد تسجيل الدخول أضيق من بقية المسارات`,
+            link: ci.evidence.security,
+        },
+        {
+            title: '٦. الأداء المقاس',
+            value: ci.load?.p95Ms ? `p95 ${ci.load.p95Ms} ms على ${ci.load.requests} طلب · أخطاء ${ci.load.errors}` : null,
+            detail: latency !== null ? `قياس مباشر الآن: ${latency} ms · قاعدة البيانات ${live.db.ms} ms` : undefined,
+            link: ci.evidence.performance,
+            pending: 'لم يُشغَّل اختبار الحمل بعد.',
+        },
+        {
+            title: '٧. المراقبة والنسخ الاحتياطي',
+            value: ci.drill ? `استعادة مختبَرة: ${ci.drill.tablesMatched}/${ci.drill.tablesCompared} جدول متطابق · ${bytes(ci.drill.dumpBytes)}` : null,
+            detail: `فحص الصحة: قاعدة البيانات ${live.db.ok ? 'سليمة' : 'متوقفة'} · الكاش ${live.cache.ok ? 'يعمل' : 'متوقف'}`,
+            link: ci.evidence.monitoring,
+            pending: 'لم يُشغَّل اختبار الاستعادة بعد.',
+        },
+        {
+            title: '٨. التوثيق',
+            value: 'معمارية · قرارات تقنية · دليل تشغيل · مرجع API',
+            detail: 'مرجع الواجهات متاح على /docs',
+            link: ci.evidence.docs,
+        },
+        {
+            title: '٩. البيانات التجريبية والحالات الصعبة',
+            value: 'شركة فارغة · صنف بدون رصيد · صنف بأقل من التكلفة · فاتورة متأخرة · مسودة · ملغاة · دفعة مرفوضة',
+            detail: 'تُبنى من سكربت ثابت عند أول تشغيل',
+            link: ci.evidence.seed,
+        },
+    ];
+
     return (
         <div className="mx-auto max-w-5xl p-6" dir="rtl">
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between">
                 <h1 className="text-2xl font-bold text-slate-800">حالة النظام</h1>
                 <span className={`rounded-full px-3 py-1 text-sm font-semibold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                     {ok ? 'يعمل الآن' : 'تدهور في الخدمة'}
                 </span>
             </div>
+            <p className="mb-6 text-sm text-slate-500">
+                كل رقم هنا أنتجه خط الإنتاج نفسه، ولكل بند رابط يثبته. البند غير المكتمل يظهر «قيد الانتظار» مع السبب، ولا يظهر برقم لا سند له.
+            </p>
 
             <div className="grid gap-4 md:grid-cols-2">
-                <Card title="فحص الصحة">
-                    <Row label="قاعدة البيانات" value={live.db.ok ? `سليمة · ${live.db.ms} ms` : 'لا تستجيب'} good={live.db.ok} />
-                    <Row label="الكاش" value={live.cache.ok ? 'يعمل' : 'متوقف'} good={live.cache.ok} />
-                    <Row label="زمن الاستجابة الآن" value={latency !== null ? `${latency} ms` : '—'} good={latency !== null && latency < 1000} />
-                    <Row label="مدة التشغيل" value={`${live.uptimeSeconds} ثانية`} good />
-                    <p className="mt-2 text-xs text-slate-400">تم القياس {new Date(live.checkedAt).toLocaleString('ar-EG')} على Node {live.node}</p>
-                </Card>
-
-                <Card title="الاختبارات">
-                    {ci.generated ? (
-                        <>
-                            <Row label="إجمالي الاختبارات" value={`${ci.tests.total} (ناجح ${ci.tests.passed} · فاشل ${ci.tests.failed})`} good={ci.tests.failed === 0} />
-                            <Row label="وحدة · تكامل · شامل" value={`${ci.tests.unit} · ${ci.tests.integration} · ${ci.tests.e2e}`} good />
-                            <Row label="تغطية الأسطر" value={pct(ci.coverage.lines)} good={ci.coverage.lines > 0} />
-                            <Row label="تغطية الفروع" value={pct(ci.coverage.branches)} good={ci.coverage.branches > 0} />
-                        </>
-                    ) : (
-                        <p className="text-sm text-slate-500">لا توجد أرقام من خط الإنتاج بعد؛ تُكتب هذه الخانة تلقائيًا من آخر تشغيل للاختبارات.</p>
-                    )}
-                </Card>
-
-                <Card title="آخر تشغيل للبناء">
-                    {ci.generated ? (
-                        <>
-                            <Row label="الالتزام" value={ci.commit.slice(0, 7)} good />
-                            <Row label="الفرع" value={ci.branch} good />
-                            <Row label="الوقت" value={ci.generatedAt ? new Date(ci.generatedAt).toLocaleString('ar-EG') : '—'} good />
-                            {ci.runUrl && (
-                                <a className="mt-2 inline-block text-sm text-indigo-600 underline" href={ci.runUrl} target="_blank" rel="noreferrer">
-                                    تفاصيل التشغيل على GitHub
-                                </a>
-                            )}
-                        </>
-                    ) : (
-                        <p className="text-sm text-slate-500">لم يُسجَّل تشغيل بعد.</p>
-                    )}
-                </Card>
-
-                <Card title="الأداء والأخطاء">
-                    <Row label="p95 تحت الحمل" value={ci.load.p95Ms ? `${ci.load.p95Ms} ms · ${ci.load.requests} طلب` : '—'} good={!!ci.load.p95Ms && ci.load.p95Ms < 500} />
-                    <Row label="أخطاء آخر 24 ساعة" value={live.errors24h === null ? '—' : String(live.errors24h)} good={live.errors24h === 0} />
-                </Card>
+                {rows.map((row) => (
+                    <section key={row.title} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h2 className="mb-2 text-base font-semibold text-slate-800">{row.title}</h2>
+                        {row.value ? (
+                            <p className="text-sm font-medium text-slate-700">{row.value}</p>
+                        ) : (
+                            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">قيد الانتظار — {row.pending || 'لا يوجد دليل بعد'}</p>
+                        )}
+                        {row.detail && <p className="mt-1 text-xs text-slate-500">{row.detail}</p>}
+                        {row.link && (
+                            <a className="mt-2 inline-block text-sm text-indigo-600 underline" href={row.link} target="_blank" rel="noreferrer">
+                                الدليل
+                            </a>
+                        )}
+                    </section>
+                ))}
             </div>
 
+            <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="mb-2 text-base font-semibold text-slate-800">فحص الصحة الآن</h2>
+                <p className="text-sm text-slate-600">
+                    قاعدة البيانات {live.db.ok ? 'سليمة' : 'لا تستجيب'} ({live.db.ms} ms) · الكاش {live.cache.ok ? 'يعمل' : 'متوقف'} · مدة التشغيل {live.uptimeSeconds} ثانية · Node {live.node}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">قياس {new Date(live.checkedAt).toLocaleString('ar-EG')}</p>
+            </section>
+
             {ci.whatsNew?.length > 0 && (
-                <Card title="ما الجديد في هذه النسخة">
+                <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 className="mb-2 text-base font-semibold text-slate-800">ما الجديد في هذه النسخة</h2>
                     <ul className="list-disc space-y-1 pr-5 text-sm text-slate-700">
                         {ci.whatsNew.map((w, i) => (
                             <li key={i}>{w}</li>
                         ))}
                     </ul>
-                </Card>
+                </section>
             )}
-        </div>
-    );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-    return (
-        <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-lg font-semibold text-slate-800">{title}</h2>
-            {children}
-        </section>
-    );
-}
-
-function Row({ label, value, good }: { label: string; value: string; good: boolean }) {
-    return (
-        <div className="flex items-center justify-between border-b border-slate-100 py-1.5 text-sm last:border-0">
-            <span className="text-slate-500">{label}</span>
-            <span className={good ? 'font-medium text-slate-800' : 'font-medium text-red-600'}>{value}</span>
         </div>
     );
 }

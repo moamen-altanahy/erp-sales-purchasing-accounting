@@ -12,6 +12,7 @@ const readJson = (path) => (path && existsSync(path) ? JSON.parse(readFileSync(p
 const coverage = readJson(arg('coverage', 'coverage/coverage-summary.json'));
 const jest = readJson(arg('jest', 'test-results.json'));
 const load = readJson(arg('load', 'load-results.json'));
+const drill = readJson(arg('drill', 'drill.json'));
 const e2eLog = arg('e2e-log', null);
 const out = arg('out', 'src/status/status.generated.ts');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
@@ -58,6 +59,29 @@ const status = {
         p95Ms: load?.p95Ms ?? null,
         requests: load?.requests ?? 0,
         errors: load?.errors ?? 0,
+    },
+    drill: drill
+        ? {
+              ok: !!drill.ok,
+              dumpBytes: drill.dumpBytes ?? 0,
+              tablesCompared: Object.keys(drill.tables || {}).length,
+              tablesMatched: Object.values(drill.tables || {}).filter((t) => t.match).length,
+          }
+        : null,
+    staging: {
+        url: process.env.STAGING_URL || null,
+        healthUrl: process.env.STAGING_URL ? `${process.env.STAGING_URL.replace(/\/$/, '')}/api/health` : null,
+        checkedAt: process.env.STAGING_URL ? new Date().toISOString() : null,
+    },
+    evidence: {
+        tests: runUrl,
+        coverage: runUrl,
+        ci: runUrl,
+        security: process.env.EVIDENCE_SECURITY || null,
+        performance: runUrl,
+        monitoring: process.env.EVIDENCE_MONITORING || null,
+        docs: process.env.EVIDENCE_DOCS || null,
+        seed: process.env.EVIDENCE_SEED || null,
     },
     whatsNew,
 };
