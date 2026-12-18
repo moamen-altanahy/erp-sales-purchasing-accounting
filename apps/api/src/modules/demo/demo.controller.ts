@@ -28,7 +28,7 @@ export class DemoController {
     @Post('note')
     async note(@Body() body: any, @Req() req: any) {
         const row = this.activity.create({
-            companyId: body?.companyId || null,
+            companyId: body?.companyId || (await this.firstCompanyId()),
             userId: null,
             entityType: 'demo',
             entityId: null,
@@ -39,6 +39,11 @@ export class DemoController {
         } as any);
         const saved = await this.activity.save(row);
         return { id: (saved as any).id, action: 'demo.note', createdAt: (saved as any).createdAt };
+    }
+
+    private async firstCompanyId(): Promise<string | null> {
+        const rows = await this.activity.query('SELECT id FROM companies ORDER BY created_at ASC LIMIT 1');
+        return rows[0]?.id || null;
     }
 
     @Public()
