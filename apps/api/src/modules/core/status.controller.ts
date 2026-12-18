@@ -57,6 +57,8 @@ export class StatusController {
                 checkedAt: new Date().toISOString(),
                 uptimeSeconds: Math.round(process.uptime()),
                 node: process.version,
+                buildCommit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT || 'dev',
+                buildBranch: process.env.VERCEL_GIT_COMMIT_REF || 'unknown',
             },
         };
     }
