@@ -31,6 +31,10 @@ const unit = jest?.numPassedTests ?? 0;
 const unitFailed = jest?.numFailedTests ?? 0;
 const total = unit + e2ePassed;
 const whatsNew = readJson(whatsNewPath)?.items ?? [];
+// one definition of the run URL: the status file and the evidence links must agree on it
+const runUrl = process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
+    : null;
 
 const status = {
     generated: true,
