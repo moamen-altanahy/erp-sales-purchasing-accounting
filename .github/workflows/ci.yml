@@ -82,9 +82,10 @@ jobs:
       - name: Backup and restore drill
         env:
           PGDATABASE: erp_db
-        run: |
-          set -o pipefail
-          node scripts/backup-restore-drill.mjs | tee drill.json
+          # The script writes the same JSON to this file; the step is never piped, so the drill's
+          # own exit code decides whether the build passes.
+          DRILL_OUT: drill.json
+        run: node scripts/backup-restore-drill.mjs
       - name: Write the status numbers from this run
         env:
           STAGING_URL: ${{ vars.STAGING_URL }}
