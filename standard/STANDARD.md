@@ -157,3 +157,60 @@ part of the web build, not an API route:
 
 `status.html` lives in the web app's public directory, so the bundler ships it. Check it by opening
 `/status` in a browser with no session, not with curl alone: curl sees a 200 for the app shell too.
+
+---
+
+## 8. Testing rules that keep a green build worth believing
+
+These come from real failures in this portfolio. Both patterns shipped in the kit, so every project
+built from it inherited them.
+
+**Assert the fields the test is about, never the whole object.** A test that compares a full JSON
+payload with equality fails the day someone adds a field, even though nothing broke. These repos are
+public, so that red build is visible to anyone looking.
+
+```js
+// breaks on the next field someone adds
+expect(body).toEqual({ ok: true });
+
+// keeps testing the thing it was written for
+expect(body.ok).toBe(true);
+expect(body.checks.db.ok).toBe(true);
+```
+
+Use equality on a whole object only when the object is the contract itself (a fixed error envelope
+with exactly three fields, say), and then say so in a comment next to it.
+
+**Run the full suite locally before every push**, including a one-line change that looks unrelated to
+the tests. A seed fix that touched no test file broke an assertion that compared a whole payload, and
+it went red twice on the public repo because it was pushed without a local run.
+
+```bash
+npm ci && npx tsc -p tsconfig.json && npx jest --coverage && node tests/api.e2e.mjs
+```
+
+### The two ways CI hides a failure
+
+**Any step that pipes a test runner into `tee` needs `pipefail`.** Without it the pipeline's exit
+status is `tee`'s, which is 0, so a failing suite reports success and the log keeps the failure where
+nobody reads it.
+
+```yaml
+- name: Tests
+  shell: bash
+  run: |
+    set -o pipefail
+    npx jest --coverage 2>&1 | tee test-output.log
+```
+
+**Never pipe the restore drill.** The drill's job is to fail loudly: a table that does not match, a
+dump that came back short. Piped into anything, its exit status belongs to the pipe and the build
+stays green with an unproven backup behind it. Run it plain, and let its exit code decide the step.
+
+```yaml
+- name: Backup restore drill
+  run: node scripts/backup-restore-drill.mjs
+```
+
+A green build that cannot go red is worse than a red one, because the status page quotes it as
+evidence.
