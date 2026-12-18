@@ -20,12 +20,14 @@ import Journal from './pages/Journal';
 import Reports from './pages/Reports';
 import ActivityLog from './pages/ActivityLog';
 import Status from './pages/Status';
+import Demo from './pages/Demo';
 
 export function App() {
     return (
         <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/status" element={<Status />} />
+            <Route path="/demo" element={<Demo />} />
             <Route
                 element={
                     <AuthGuard>
