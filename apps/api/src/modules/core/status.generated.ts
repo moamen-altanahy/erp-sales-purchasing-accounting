@@ -4,11 +4,11 @@
  */
 export const STATUS = {
     "generated": true,
-    "generatedAt": "2026-12-18T11:10:08.346Z",
-    "commit": "8550aeec1e3f112b8e70ce7eb49fbfbf78824d6c",
+    "generatedAt": "2026-12-18T11:14:31.839Z",
+    "commit": "6fb6d91e10543d7fc5bfb98d2e627c9883316e3c",
     "branch": "main",
-    "runId": "50282766845",
-    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50282766845",
+    "runId": "50283502507",
+    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50283502507",
     "tests": {
         "unit": 33,
         "integration": 0,
@@ -24,7 +24,7 @@ export const STATUS = {
         "lines": 58.61
     },
     "load": {
-        "p95Ms": 33.4,
+        "p95Ms": 27.2,
         "requests": 300,
         "errors": 0
     },
