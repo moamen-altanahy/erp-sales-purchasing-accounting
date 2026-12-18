@@ -4,11 +4,11 @@
  */
 export const STATUS = {
     "generated": true,
-    "generatedAt": "2026-12-18T11:14:31.839Z",
-    "commit": "6fb6d91e10543d7fc5bfb98d2e627c9883316e3c",
+    "generatedAt": "2026-12-18T11:20:55.740Z",
+    "commit": "0ac0ae46fd9ab8f815708c706704c8a4835b5229",
     "branch": "main",
-    "runId": "50283502507",
-    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50283502507",
+    "runId": "50284512093",
+    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50284512093",
     "tests": {
         "unit": 33,
         "integration": 0,
@@ -18,15 +18,36 @@ export const STATUS = {
         "failed": 0
     },
     "coverage": {
-        "statements": 56.01,
-        "branches": 32.68,
-        "functions": 40.06,
-        "lines": 58.61
+        "statements": 56.15,
+        "branches": 32.31,
+        "functions": 39.73,
+        "lines": 58.72
     },
     "load": {
-        "p95Ms": 27.2,
+        "p95Ms": 24.5,
         "requests": 300,
         "errors": 0
+    },
+    "drill": {
+        "ok": true,
+        "dumpBytes": 155601,
+        "tablesCompared": 10,
+        "tablesMatched": 10
+    },
+    "staging": {
+        "url": null,
+        "healthUrl": null,
+        "checkedAt": null
+    },
+    "evidence": {
+        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50284512093",
+        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50284512093",
+        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50284512093",
+        "security": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/common/middleware/request-context.middleware.ts",
+        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50284512093",
+        "monitoring": "https://erp-accounting-two.vercel.app/api/health",
+        "docs": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
+        "seed": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/seed/edge-cases.ts"
     },
     "whatsNew": [
         "فحص صحة عام يقيس قاعدة البيانات والكاش مع كل طلب.",
