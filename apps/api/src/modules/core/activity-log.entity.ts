@@ -11,4 +11,7 @@ export class ActivityLog extends TenantEntity {
   @Column({ name: 'entity_id', nullable: true }) entityId: string;
   @Column({ nullable: true }) summary: string;
   @Column({ type: 'jsonb', nullable: true }) meta: any;
+  @Column({ name: 'ip', type: 'varchar', length: 64, nullable: true }) ip: string;
+  @Index()
+  @Column({ name: 'request_id', type: 'varchar', length: 128, nullable: true }) requestId: string;
 }

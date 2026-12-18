@@ -27,6 +27,10 @@ if (e2eLog && existsSync(e2eLog)) {
     }
 }
 
+const assertions = (jest?.testResults || []).flatMap((f) => f.assertionResults || []);
+const securityTests = assertions.filter((a) => /^security:/i.test(a.title || ''));
+const securityProven = securityTests.length > 0 && securityTests.every((a) => a.status === 'passed');
+
 const unit = jest?.numPassedTests ?? 0;
 const unitFailed = jest?.numFailedTests ?? 0;
 const total = unit + e2ePassed;
@@ -76,6 +80,11 @@ const status = {
         url: process.env.STAGING_URL || null,
         healthUrl: process.env.STAGING_URL ? `${process.env.STAGING_URL.replace(/\/$/, '')}/api/health` : null,
         checkedAt: process.env.STAGING_URL ? new Date().toISOString() : null,
+    },
+    security: {
+        proven: securityProven,
+        tests: securityTests.length,
+        titles: securityTests.map((a) => a.title),
     },
     evidence: {
         tests: runUrl,

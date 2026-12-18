@@ -27,10 +27,18 @@ if (e2eLog && existsSync(e2eLog)) {
     }
 }
 
+const assertions = (jest?.testResults || []).flatMap((f) => f.assertionResults || []);
+const securityTests = assertions.filter((a) => /^security:/i.test(a.title || ''));
+const securityProven = securityTests.length > 0 && securityTests.every((a) => a.status === 'passed');
+
 const unit = jest?.numPassedTests ?? 0;
 const unitFailed = jest?.numFailedTests ?? 0;
 const total = unit + e2ePassed;
 const whatsNew = readJson(whatsNewPath)?.items ?? [];
+// one definition of the run URL: the status file and the evidence links must agree on it
+const runUrl = process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
+    : null;
 
 const status = {
     generated: true,
@@ -72,6 +80,11 @@ const status = {
         url: process.env.STAGING_URL || null,
         healthUrl: process.env.STAGING_URL ? `${process.env.STAGING_URL.replace(/\/$/, '')}/api/health` : null,
         checkedAt: process.env.STAGING_URL ? new Date().toISOString() : null,
+    },
+    security: {
+        proven: securityProven,
+        tests: securityTests.length,
+        titles: securityTests.map((a) => a.title),
     },
     evidence: {
         tests: runUrl,
