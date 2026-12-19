@@ -246,6 +246,12 @@ async function main() {
   const logs = (await call('GET', '/activity-logs?limit=50', nile.token)).data;
   ok(logs.length > 10 && logs.some((l) => l.action === 'invoice.post'), 'activity log records actions', logs.length);
   ok((await call('GET', '/activity-logs', sales.token)).status === 403, 'sales rep cannot read the activity log (403)');
+  // A 401 rather than a 404 is the proof that the route exists and is guarded, not merely missing.
+  ok((await call('GET', '/activity-logs', null)).status === 401, 'anonymous gets 401 on the audit log, not 404');
+  ok([404, 405].includes((await call('POST', '/activity-logs', nile.token, { action: 'forged', entityType: 'invoice' })).status), 'the audit log refuses a write through the API');
+  // who, what, which record, when, from which ip, with the request id - all on the row itself.
+  const audited = logs.find((l) => l.ip && l.requestId);
+  ok(!!audited && !!audited.action && !!audited.createdAt, 'an audit row carries the ip and the request id', audited && { ip: audited.ip, requestId: audited.requestId, action: audited.action });
   const bk = await call('GET', '/backup/export', nile.token);
   ok(bk.status === 200 && bk.data?.tables?.invoices?.length > 0 && !JSON.stringify(bk.data).includes('password_hash'), 'backup export works and contains no password hashes');
   const alexBk = JSON.stringify((await call('GET', '/backup/export', alex.token)).data);
@@ -253,6 +259,17 @@ async function main() {
   const dash = (await call('GET', '/reports/dashboard', nile.token)).data;
   ok(dash && typeof dash.monthlySales === 'number', 'dashboard works (Redis cache)');
   ok((await call('GET', '/reports/customer-aging', acct.token)).status === 200, 'aging report works');
+
+  console.log('== 14. The guided demo, unauthenticated');
+  const demoAudit = await call('GET', '/demo/audit', null);
+  ok(demoAudit.status === 200 && Array.isArray(demoAudit.data) && demoAudit.data.length > 0, 'the demo reads the audit trail without a login', demoAudit.status);
+  const demoWrite = await call('POST', '/demo/note', null, { note: 'e2e visitor note' });
+  ok(demoWrite.status === 201 || demoWrite.status === 200, 'the demo writes a demo row', demoWrite.status);
+  const pings = [];
+  for (let i = 0; i < 6; i++) pings.push((await call('POST', '/demo/ping', null, {})).status);
+  ok(pings.includes(429), 'the demo ping is rate limited (429)', pings);
+  const afterDemo = await call('GET', '/activity-logs?limit=5', nile.token);
+  ok(!JSON.stringify(afterDemo.data || []).includes('forged'), 'no forged audit row was written');
 
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   if (fail) { console.log('FAILED:', failures); process.exit(1); }
