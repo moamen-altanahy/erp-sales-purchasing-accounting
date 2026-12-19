@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Throttle } from '@nestjs/throttler';
-import { Repository } from 'typeorm';
+import { Like, Repository } from 'typeorm';
 import { ActivityLog } from '../core/activity-log.entity';
 import { Public } from '../../common/decorators/public.decorator';
 
@@ -49,13 +49,18 @@ export class DemoController {
     @Public()
     @Get('audit')
     async audit() {
-        const rows = await this.activity.find({ order: { createdAt: 'DESC' }, take: 5 });
+        // Only the demo's own rows. The activity table also holds real business writes, and a
+        // public endpoint that reads them would hand out another company's customer names in the
+        // summaries. A visitor sees proof that the log is written, and nothing else.
+        const rows = await this.activity.find({ where: { action: Like('demo.%') }, order: { createdAt: 'DESC' }, take: 5 });
+        const recorded = await this.activity.count();
         return rows.map((r: any) => ({
             id: r.id,
             entityType: r.entityType,
             action: r.action,
             createdAt: r.createdAt,
             note: r.summary || null,
+            auditRowsInTheLog: recorded,
         }));
     }
 }

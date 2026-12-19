@@ -39,8 +39,8 @@ pre{background:#0f1c22;color:#d9e6ea;border-radius:10px;padding:12px;font-size:1
     <button onclick="go('limit')">Exceed the login limit</button><pre id="limit">—</pre></div>
 
   <div class="card"><h2>4. The audit trail</h2>
-    <p>The activity log is written by every create, update, post, cancel and payment in the real app. The demo reads it back instead of writing to it, so you see real rows without the demo creating a business record. Sign in with the demo account shown on the login screen to read them.</p>
-    <button onclick="go('audit')">Read the activity log</button><pre id="audit">—</pre></div>
+    <p>The activity log is written by every create, update, post, cancel and payment in the real app. This button writes one demo row and reads the demo rows back, so you see the log working without the demo touching a business record. It never returns another company's rows.</p>
+    <button onclick="go('audit')">Write and read the audit trail</button><pre id="audit">—</pre></div>
 
   <div class="card"><h2>5. Backup, restore and documentation evidence</h2>
     <p>The restore drill and the documents live in the repository; the status page links them with the numbers they produced.</p>
@@ -61,7 +61,11 @@ async function go(kind){
     const out=[]; for(let i=1;i<=8;i++){ out.push(await call('POST','/api/auth/login', {email:'demo@example.com', password:'wrong-on-purpose'})); }
     return show('limit', out);
   }
-  if(kind==='audit') return show('audit', await call('GET','/api/activity?limit=5'));
+  if(kind==='audit'){
+    const wrote = await call('POST','/api/demo/note', {note:'a visit from the guided demo'});
+    const read = await call('GET','/api/demo/audit');
+    return show('audit', {wrote, read});
+  }
 }
 </script>
 </body>

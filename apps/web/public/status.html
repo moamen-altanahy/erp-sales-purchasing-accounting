@@ -29,6 +29,7 @@ section .ev a{color:var(--ok)}
 section.pending{background:#fffdf8;border-color:#f0dfc2}
 section.pending .val{color:var(--warn)}
 .muted{color:var(--muted);font-size:.85rem}
+.demo{background:#fff8e8;border:1px solid #f0dfc2;border-radius:14px;padding:12px 16px;margin:0 0 12px;font-size:.9rem}
 code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
 </style>
 </head>
@@ -41,6 +42,7 @@ code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
     <b id="health">…</b>
     <span class="muted" id="checked"></span>
   </div>
+  <div class="demo"><b>Try it yourself.</b> A guided demo runs inside this deployment at <a href="/demo">/demo</a>: it calls the real API and shows you the raw answers, and it only ever writes a demo row, never a business record.</div>
   <div id="sections"></div>
   <p class="muted">Sections marked Pending say why. A pending item is never counted as done, and its badge stays off the portfolio site.</p>
 </main>
@@ -66,12 +68,13 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
   ob.className='badge '+(healthy?'ok':'bad');
   ob.textContent = healthy ? 'All checks passing' : 'Degraded';
   document.getElementById('health').textContent = healthy ? 'health ok' : 'health degraded';
-  var db = (live.checks&&live.checks.db)||null;
+  var db = (live.db||(live.checks&&live.checks.db))||null;
+  var cache = (live.cache||(live.checks&&live.checks.cache))||null;
   document.getElementById('checked').textContent = 'checked '+(live.checkedAt||'')+(db&&db.ms!=null?' · database '+db.ms+' ms':'')+(live.commit?' · commit '+String(live.commit).slice(0,7):'');
   var run = ci.runUrl ? {href:ci.runUrl, text:'the CI run '+ci.runId} : {text:'no CI run has written the numbers yet'};
   var box=document.getElementById('sections'); box.innerHTML='';
   box.appendChild(section(1,'Tests and count', (t.total!=null? t.total+' automated tests':'not measured yet'),
-      t.total!=null ? (t.failed? t.failed+' failed':'all passing')+', '+((t.unit!=null?t.unit:0)+' unit + '+((t.e2e!=null?t.e2e:0))+' end to end') : 'the suite has not reported yet',
+      t.total!=null ? (t.failed? t.failed+' failed':'all passing')+', '+(t.unit||0)+' unit + '+(t.integration||0)+' integration + '+(t.e2e||0)+' end to end' : 'the suite has not reported yet',
       run, t.total!=null));
   box.appendChild(section(2,'Coverage', (c.lines!=null? c.lines+'% lines':'not measured yet'),
       c.lines!=null ? 'statements '+(c.statements!=null?c.statements:0)+'%, branches '+(c.branches!=null?c.branches:0)+'%' : 'the coverage report has not run yet',
@@ -80,19 +83,28 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
       ci.generated? ('commit '+String(ci.commit||'').slice(0,7)+', finished '+String(ci.generatedAt||'').slice(0,19).replace('T',' ')+' UTC') : 'the workflow has not committed its numbers',
       ci.runUrl?{href:ci.runUrl,text:'open the run'}:{text:'the workflow file in .github/workflows'}, !!ci.generated));
   var st = ax.staging || {};
-  box.appendChild(section(4,'Staging', st.value || 'not deployed yet', st.reason || 'a second deployment of the same code on its own database',
-      st.evidence?{href:st.evidence,text:st.evidence}:{text:'pending'}, st.status==='verified'));
+  var stagingLive = !!(ci.staging && ci.staging.url);
+  box.appendChild(section(4,'Staging',
+      stagingLive ? 'live, on its own database' : (st.value || 'not deployed yet'),
+      stagingLive ? ('health '+ci.staging.healthUrl+' · checked '+String(ci.staging.checkedAt||'').slice(0,19).replace('T',' ')+' UTC') : (st.reason || 'a second deployment of the same code on its own database'),
+      stagingLive ? {href:ci.staging.url,text:ci.staging.url} : {text:st.evidence || 'pending'}, stagingLive));
   var sec = ax.security || {};
-  box.appendChild(section(5,'Security and audit log', sec.value || 'rate limits, security headers, request ids',
-      sec.reason || 'per-route limits, headers on every response, and an audit row for each write',
-      sec.evidence?{href:sec.evidence,text:'the code that enforces it'}:{text:'pending'}, sec.status==='verified'));
+  var proven = !!(ci.security && ci.security.proven);
+  box.appendChild(section(5,'Security and audit log',
+      proven ? (ci.security.tests+' tests prove the refusal and the audit row') : 'enforced, but not proven by a test yet',
+      proven ? (sec.reason || 'per-route limits, headers on every response, and an audit row for each write') : 'no test yet proves a cross-company refusal and a complete audit row',
+      sec.evidence?{href:sec.evidence,text:'the code that enforces it'}:{text:'pending'}, proven));
   box.appendChild(section(6,'Measured performance', (l.p95Ms!=null? 'p95 '+l.p95Ms+' ms':'not measured yet'),
       l.p95Ms!=null ? (l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors' : 'the load test has not run yet',
       run, l.p95Ms!=null));
   var mon = ax.monitoring || {};
-  box.appendChild(section(7,'Monitoring and backup restore', mon.value || 'health with dependency checks, JSON logs',
-      mon.reason || 'a restore drill compares row counts table by table',
-      mon.evidence?{href:mon.evidence,text:mon.evidence}:{text:'pending'}, mon.status==='verified'));
+  var drill = ci.drill || null;
+  var drillOk = !!(drill && drill.ok && drill.tablesCompared > 0 && drill.tablesMatched === drill.tablesCompared);
+  var kb = function(n){ return (Math.round(n/1024))+' KB'; };
+  box.appendChild(section(7,'Monitoring and backup restore',
+      drillOk ? ('restore tested: '+drill.tablesMatched+' of '+drill.tablesCompared+' tables match, '+kb(drill.dumpBytes)+' dump') : 'not proven by a restore drill yet',
+      'health: database '+((db&&db.ok)?'ok':'down')+' · cache '+((cache&&cache.ok)?'ok':'down')+' · '+(mon.reason || 'a restore drill compares row counts table by table'),
+      mon.evidence?{href:mon.evidence,text:mon.evidence}:{text:'pending'}, drillOk));
   var doc = ax.docs || {};
   box.appendChild(section(8,'Documentation', doc.value || 'architecture, decisions, runbook',
       doc.reason || 'the four documents live in docs/',
