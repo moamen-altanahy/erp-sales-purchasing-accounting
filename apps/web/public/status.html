@@ -115,8 +115,8 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
 
   var doc = ax.docs || {};
   box.appendChild(section(7,'Documentation',
-      'architecture, decisions, API reference, how to run it',
-      'the documents live in docs/, and the API reference is served at /docs from this deployment',
+      'architecture, decisions, runbook, API reference',
+      'four documents in docs/: ARCHITECTURE.md, DECISIONS.md, RUNBOOK.md and the case study · the API reference is served at /docs from this deployment',
       doc.evidence?{href:doc.evidence,text:doc.evidence}:{text:'pending'}, doc.status==='verified'));
 
   var seed = ax.seed_data || {};
@@ -128,7 +128,7 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
   var vid = ax.video_case_study || {};
   box.appendChild(section(9,'A short demo video and a case study',
       'a 53-second recording and a written case study',
-      'recorded from this deployment · the case study covers the problem, the solution, the hard parts and the result',
+      'recorded from this deployment · the case study at docs/CASE-STUDY.md covers the problem, the solution, the hard parts and the result',
       {href:'/media/erp-demo.mp4',text:'watch the recording'}, vid.status==='verified'));
 }).catch(function(){
   document.getElementById('overall').className='badge bad';
