@@ -20,7 +20,7 @@
     "status": "verified",
     "value": "architecture, decisions, runbook, API reference, case study",
     "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
-    "reason": "the documents live in docs/, and the API reference is served at /docs"
+    "reason": "four documents in docs/: ARCHITECTURE.md, DECISIONS.md, RUNBOOK.md and CASE-STUDY.md; the API reference is served at /docs"
   },
   "seed_data": {
     "status": "verified",

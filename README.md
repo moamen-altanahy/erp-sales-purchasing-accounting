@@ -122,7 +122,21 @@ activity log, backup export and the reports cache.
 
 ---
 
-## 5. Backups
+## 5. Documents
+
+| Document | What it covers |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the modules, the data model, the request flow, where the status numbers come from |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | every structural choice with the reason it was made |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | run it, seed it, deploy it, restore it, and what to do when health is red |
+| [docs/CASE-STUDY.md](docs/CASE-STUDY.md) | the problem, the solution, the hard parts and the result |
+| [docs/STANDARD.md](docs/STANDARD.md) | the production standard the other projects are held to |
+
+The API reference is served by the deployment at `/docs`, and the production items with their
+evidence are at `/status`. A guided demo that calls the real API is at `/demo`; it writes only demo
+rows and never a business record.
+
+## 6. Backups
 
 ```bash
 ./scripts/backup.sh                 # writes backups/erp-YYYYmmdd-HHMMSS.dump, keeps 14 days
@@ -132,9 +146,18 @@ activity log, backup export and the reports cache.
 `backup.sh` uses `docker compose exec db pg_dump` when the stack runs in Docker, otherwise a local
 `pg_dump` with the `DB_*` environment variables. The API also exposes a JSON export per company.
 
+A backup is only a backup once it has been restored, so CI runs the drill on every push:
+
+```bash
+node scripts/backup-restore-drill.mjs   # dump -> restore into a scratch db -> compare every table
+```
+
+It exits non-zero if any table differs, and the step is not piped, so its own exit code decides the
+build. The status page reads that result.
+
 ---
 
-## 6. Known limitations
+## 7. Known limitations
 
 - **Docker was not executed in the environment where this project was built** (no Docker binary
   available). The compose file, Dockerfiles and Nginx config are provided and reviewed, but the
@@ -148,7 +171,7 @@ activity log, backup export and the reports cache.
 
 ---
 
-## 7. ملخص بالعربية
+## 8. ملخص بالعربية
 
 - النظام جاهز للعمل: مبيعات، مشتريات، مرتجعات، مخزون، تحصيلات، محاسبة مزدوجة، تقارير، صلاحيات،
   نسخ احتياطي، فاتورة PDF.
