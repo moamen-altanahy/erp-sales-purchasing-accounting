@@ -271,6 +271,16 @@ async function main() {
   const pings = [];
   for (let i = 0; i < 6; i++) pings.push((await call('POST', '/demo/ping', null, {})).status);
   ok(pings.includes(429), 'the demo ping is rate limited (429)', pings);
+  const badQty = [];
+  for (const q of [0, -5, 1e9]) badQty.push((await call('POST', '/demo/boundary', null, { sku: 'SKU-0001', quantity: q, unitPrice: 100 })).status);
+  ok(badQty.every((s) => s === 400), 'zero, negative and an absurd quantity are refused (400)', badQty);
+  const goodLine = await call('POST', '/demo/boundary', null, { sku: 'SKU-0001', quantity: 2, unitPrice: 100 });
+  ok(goodLine.status === 200 || goodLine.status === 201, 'a valid line is accepted', goodLine.status);
+  const dup = await call('POST', '/demo/duplicate', null, {});
+  ok(String(dup.data?.secondInsert || '').startsWith('refused') && dup.data?.rowsLeftBehind === 0, 'a duplicate is refused and the transaction rolls back', dup.data);
+  const seedReport = await call('GET', '/demo/seed', null);
+  const rc = seedReport.data?.rows || {};
+  ok(rc.companies >= 2 && rc.invoices > 10 && rc.products > 50, 'the seed report shows real row counts', rc);
   const afterDemo = await call('GET', '/activity-logs?limit=5', nile.token);
   ok(!JSON.stringify(afterDemo.data || []).includes('forged'), 'no forged audit row was written');
 

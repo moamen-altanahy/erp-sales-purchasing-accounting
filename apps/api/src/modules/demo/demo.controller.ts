@@ -1,9 +1,31 @@
 import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsNumber, IsString, Max, Min } from 'class-validator';
+import { DataSource } from 'typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Throttle } from '@nestjs/throttler';
 import { Like, Repository } from 'typeorm';
 import { ActivityLog } from '../core/activity-log.entity';
+import { Product } from '../products/product.entity';
+
+/** The same shape an invoice line has, so the boundary refusals below are the real ones. */
+class BoundaryLineDto {
+    @IsString()
+    sku: string;
+
+    @Type(() => Number)
+    @IsNumber()
+    @Min(1)
+    @Max(1_000_000)
+    quantity: number;
+
+    @Type(() => Number)
+    @IsNumber()
+    @Min(0.01)
+    @Max(1_000_000_000)
+    unitPrice: number;
+}
 import { Public } from '../../common/decorators/public.decorator';
 
 /**
@@ -14,7 +36,64 @@ import { Public } from '../../common/decorators/public.decorator';
 @ApiTags('demo')
 @Controller('demo')
 export class DemoController {
-    constructor(@InjectRepository(ActivityLog) private activity: Repository<ActivityLog>) {}
+    constructor(@InjectRepository(ActivityLog) private activity: Repository<ActivityLog>, private ds: DataSource) {}
+
+    /** The row counts the seed produced, so the seed can be checked instead of assumed. */
+    @Public()
+    @Throttle({ default: { limit: 30, ttl: 60_000 } })
+    @Get('seed')
+    async seedCounts() {
+        const tables = ['companies', 'users', 'customers', 'suppliers', 'products', 'invoices', 'invoice_items', 'journal_entries', 'journal_lines', 'payments', 'inventory_movements', 'activity_logs'];
+        const out: Record<string, number> = {};
+        for (const t of tables) {
+            const rows = await this.ds.query(`SELECT count(*)::int AS n FROM ${t}`);
+            out[t] = rows[0].n;
+        }
+        const markers = await this.ds.query(`SELECT key FROM seed_state ORDER BY key`);
+        return { rows: out, seedMarkers: markers.map((m: any) => m.key) };
+    }
+
+    /** Zero, negative and an absurd number, refused by the same validation an invoice line uses. */
+    @Public()
+    @Throttle({ default: { limit: 20, ttl: 60_000 } })
+    @Post('boundary')
+    boundary(@Body() body: BoundaryLineDto) {
+        const lineTotal = Math.round(body.quantity * body.unitPrice * 100) / 100;
+        return { accepted: true, lineTotal, echo: body };
+    }
+
+    /**
+     * A duplicate and a rollback, in one call: the same SKU is inserted twice inside a transaction
+     * that is then rolled back, so the unique constraint answers and no probe row survives.
+     */
+    @Public()
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
+    @Post('duplicate')
+    async duplicate() {
+        const companyId = await this.firstCompanyId();
+        const sku = 'SKU-DEMO-DUP';
+        const out: any = { sku };
+        await this.ds
+            .transaction(async (m) => {
+                const row = { companyId, sku, name: 'a duplicate probe', price: 1, cost: 1, stockQty: 0, reorderLevel: 0, taxRate: 14, unit: 'قطعة', category: 'demo' } as any;
+                try {
+                    await m.insert(Product, row);
+                    out.firstInsert = 'accepted';
+                } catch (e: any) {
+                    out.firstInsert = 'refused with ' + (e.code || e.message);
+                }
+                try {
+                    await m.insert(Product, row);
+                    out.secondInsert = 'accepted, which means the constraint did not fire';
+                } catch (e: any) {
+                    out.secondInsert = 'refused with ' + (e.code || e.message);
+                }
+                throw new Error('rollback the probe');
+            })
+            .catch(() => undefined);
+        const left = await this.ds.getRepository(Product).count({ where: { sku } });
+        return { ...out, rolledBack: true, rowsLeftBehind: left };
+    }
 
     @Public()
     @Throttle({ default: { limit: 5, ttl: 60_000 } })

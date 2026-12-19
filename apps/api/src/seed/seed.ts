@@ -45,7 +45,23 @@ export async function runSeed(app: INestApplicationContext) {
   }
   await seedOpeningInvoices(app, ds, logger);
   await seedEdgeCases(app, ds, logger);
+  await logSeedCounts(ds, logger);
   logger.log('Login: admin@erp.local / Admin@123');
+}
+
+/**
+ * Prints the row count of every table the seed fills, so a seed can be checked instead of assumed.
+ * The same counts are readable at /api/demo/seed on a running deployment.
+ */
+const SEEDED_TABLES = ['companies', 'users', 'customers', 'suppliers', 'products', 'invoices', 'invoice_items', 'journal_entries', 'journal_lines', 'payments', 'inventory_movements', 'activity_logs'];
+
+async function logSeedCounts(ds: DataSource, logger: Logger) {
+  const parts: string[] = [];
+  for (const t of SEEDED_TABLES) {
+    const rows = await ds.query(`SELECT count(*)::int AS n FROM ${t}`);
+    parts.push(`${t} ${rows[0].n}`);
+  }
+  logger.log(`Seed row counts: ${parts.join(', ')}`);
 }
 
 async function seedBase(m: EntityManager, accounting: AccountingService, inventory: InventoryService, logger: Logger) {
