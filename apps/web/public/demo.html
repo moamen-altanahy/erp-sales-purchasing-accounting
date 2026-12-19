@@ -42,7 +42,19 @@ pre{background:#0f1c22;color:#d9e6ea;border-radius:10px;padding:12px;font-size:1
     <p>The activity log is written by every create, update, post, cancel and payment in the real app. This button writes one demo row and reads the demo rows back, so you see the log working without the demo touching a business record. It never returns another company's rows.</p>
     <button onclick="go('audit')">Write and read the audit trail</button><pre id="audit">—</pre></div>
 
-  <div class="card"><h2>5. Backup, restore and documentation evidence</h2>
+  <div class="card"><h2>5. A boundary value the API refuses</h2>
+    <p>Zero, a negative quantity and an absurd number, sent to the same validation an invoice line uses. The last call is a valid line, which is accepted.</p>
+    <button onclick="go('boundary')">Send boundary values</button><pre id="boundary">—</pre></div>
+
+  <div class="card"><h2>6. A duplicate, and a rollback</h2>
+    <p>The same SKU is inserted twice inside a transaction that is then rolled back: the unique constraint refuses the second row, and the answer tells you how many probe rows survived.</p>
+    <button onclick="go('duplicate')">Try a duplicate</button><pre id="duplicate">—</pre></div>
+
+  <div class="card"><h2>7. The seed, checked rather than assumed</h2>
+    <p>The row count of every table the seed fills, read from the database this deployment is serving.</p>
+    <button onclick="go('seed')">Read the seeded row counts</button><pre id="seed">—</pre></div>
+
+  <div class="card"><h2>8. Backup, restore and documentation evidence</h2>
     <p>The restore drill and the documents live in the repository; the status page links them with the numbers they produced.</p>
     <p><a href="/status">Open the status page</a> · <a href="/docs">API reference</a></p></div>
 </main>
@@ -59,8 +71,16 @@ async function go(kind){
   if(kind==='invalid') return show('invalid', await call('POST','/api/auth/login', {email:'demo@example.com'}));
   if(kind==='limit'){
     const out=[]; for(let i=1;i<=8;i++){ out.push(await call('POST','/api/auth/login', {email:'demo@example.com', password:'wrong-on-purpose'})); }
-    return show('limit', out);
+    return show('limit', out.slice(-3));
   }
+  if(kind==='boundary'){
+    const out=[];
+    for(const q of [0,-5,1000000000]) out.push(await call('POST','/api/demo/boundary',{sku:'SKU-0001',quantity:q,unitPrice:100}));
+    out.push(await call('POST','/api/demo/boundary',{sku:'SKU-0001',quantity:2,unitPrice:100}));
+    return show('boundary', out);
+  }
+  if(kind==='duplicate') return show('duplicate', await call('POST','/api/demo/duplicate'));
+  if(kind==='seed') return show('seed', await call('GET','/api/demo/seed'));
   if(kind==='audit'){
     const wrote = await call('POST','/api/demo/note', {note:'a visit from the guided demo'});
     const read = await call('GET','/api/demo/audit');
