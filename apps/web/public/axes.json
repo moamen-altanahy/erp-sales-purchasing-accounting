@@ -27,5 +27,15 @@
     "value": "two companies, an empty state, and the ugly cases",
     "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/README.md",
     "reason": "25 customers, 5 suppliers, 30 products each, invoices, plus invalid input, a permission refusal and a rollback, all covered by the end-to-end suite"
+  },
+  "database": {
+    "status": "verified",
+    "reason": "the API answers from Postgres and every number on this page comes from /api/status of this deployment, not from a data file inside the page",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/docs/ARCHITECTURE.md"
+  },
+  "video_case_study": {
+    "status": "verified",
+    "reason": "a 53-second recording of this deployment and a written case study covering the problem, the solution, the hard parts and the result",
+    "evidence": "/media/erp-demo.mp4"
   }
 }

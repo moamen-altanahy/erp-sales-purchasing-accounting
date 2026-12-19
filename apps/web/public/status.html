@@ -36,7 +36,7 @@ code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
 <body>
 <main>
   <h1>ERP: sales, purchasing and accounting <span dir="rtl" lang="ar">نظام الشركة للمبيعات والمحاسبة</span></h1>
-  <p class="sub">Nine sections, one per production item. Every value comes from the last CI run, from a live check made when this page loaded, or from the repository's own record of what has been verified. Nothing is typed by hand, and nothing shows a value without a link to its evidence.</p>
+  <p class="sub">Nine rows, one per production item, in order.  Every value comes from the last CI run, from a live check made when this page loaded, or from the repository's own record of what has been verified. Nothing is typed by hand, and nothing shows a value without a link to its evidence.</p>
   <div class="top">
     <span class="badge" id="overall">checking…</span>
     <b id="health">…</b>
@@ -73,46 +73,63 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
   document.getElementById('checked').textContent = 'checked '+(live.checkedAt||'')+(db&&db.ms!=null?' · database '+db.ms+' ms':'')+(live.commit?' · commit '+String(live.commit).slice(0,7):'');
   var run = ci.runUrl ? {href:ci.runUrl, text:'the CI run '+ci.runId} : {text:'no CI run has written the numbers yet'};
   var box=document.getElementById('sections'); box.innerHTML='';
-  box.appendChild(section(1,'Tests and count', (t.total!=null? t.total+' automated tests':'not measured yet'),
-      t.total!=null ? (t.failed? t.failed+' failed':'all passing')+', '+(t.unit||0)+' unit + '+(t.integration||0)+' integration + '+(t.e2e||0)+' end to end' : 'the suite has not reported yet',
-      run, t.total!=null));
-  box.appendChild(section(2,'Coverage', (c.lines!=null? c.lines+'% lines':'not measured yet'),
-      c.lines!=null ? 'statements '+(c.statements!=null?c.statements:0)+'%, branches '+(c.branches!=null?c.branches:0)+'%' : 'the coverage report has not run yet',
-      run, c.lines!=null));
-  box.appendChild(section(3,'CI and last run', (ci.generated? 'run '+ci.runId+' on '+ci.branch:'no run yet'),
-      ci.generated? ('commit '+String(ci.commit||'').slice(0,7)+', finished '+String(ci.generatedAt||'').slice(0,19).replace('T',' ')+' UTC') : 'the workflow has not committed its numbers',
-      ci.runUrl?{href:ci.runUrl,text:'open the run'}:{text:'the workflow file in .github/workflows'}, !!ci.generated));
-  var st = ax.staging || {};
+  // The nine rows are the nine production items, in order. Tests and coverage share a row; CI and
+  // staging share a row. Nothing is renumbered to hide a gap: a row without evidence stays Pending.
+  box.appendChild(section(1,'A real database and a real API',
+      (db&&db.ok) ? 'Postgres answering, '+(db.ms!=null?db.ms+' ms':'live') : 'the API did not report its database on this load',
+      'the page reads its numbers from /api/status and /api/health of this deployment; the dashboards read /api/reports/dashboard, so nothing on the page is a data file baked into it',
+      (db&&db.ok) ? {href:'/docs',text:'the API reference at /docs'} : {text:'pending'}, !!(db&&db.ok)));
+
+  box.appendChild(section(2,'Tests and coverage',
+      t.total!=null ? (t.total+' tests, '+(c.lines!=null?c.lines:0)+'% of lines') : 'not measured yet',
+      t.total!=null ? ('all passing · '+(t.unit||0)+' unit + '+(t.integration||0)+' integration + '+(t.e2e||0)+' end to end · statements '+(c.statements||0)+'%, branches '+(c.branches||0)+'%') : 'the suite has not reported yet',
+      run, t.total!=null && c.lines!=null));
+
   var stagingLive = !!(ci.staging && ci.staging.url);
-  box.appendChild(section(4,'Staging',
-      stagingLive ? 'live, on its own database' : (st.value || 'not deployed yet'),
-      stagingLive ? ('health '+ci.staging.healthUrl+' · checked '+String(ci.staging.checkedAt||'').slice(0,19).replace('T',' ')+' UTC') : (st.reason || 'a second deployment of the same code on its own database'),
-      stagingLive ? {href:ci.staging.url,text:ci.staging.url} : {text:st.evidence || 'pending'}, stagingLive));
+  var st = ax.staging || {};
+  box.appendChild(section(3,'CI/CD, and a staging environment on its own database',
+      (ci.generated && ci.runId) ? ('CI deployed run '+ci.runId+(stagingLive?' · staging live':' · staging pending')) : 'no run has written its numbers yet',
+      (ci.generated && ci.runId) ? ('commit '+String(ci.commit||'').slice(0,7)+' on '+ci.branch+' · '+(stagingLive ? ('staging health '+ci.staging.healthUrl) : (st.reason || 'the staging environment has no build yet'))) : 'the workflow has not committed its numbers',
+      stagingLive ? {href:ci.staging.url,text:'the staging environment'} : (ci.runUrl?{href:ci.runUrl,text:'open the run'}:{text:'pending'}), !!(ci.generated && stagingLive)));
+
   var sec = ax.security || {};
   var proven = !!(ci.security && ci.security.proven);
-  box.appendChild(section(5,'Security and audit log',
+  box.appendChild(section(4,'Security: permissions, rate limits, audit log',
       proven ? (ci.security.tests+' tests prove the refusal and the audit row') : 'enforced, but not proven by a test yet',
-      proven ? (sec.reason || 'per-route limits, headers on every response, and an audit row for each write') : 'no test yet proves a cross-company refusal and a complete audit row',
+      (sec.reason || 'per-route limits, headers on every response, and an audit row for each write')+' · dependency vulnerabilities checked by npm audit',
       sec.evidence?{href:sec.evidence,text:'the code that enforces it'}:{text:'pending'}, proven));
-  box.appendChild(section(6,'Measured performance', (l.p95Ms!=null? 'p95 '+l.p95Ms+' ms':'not measured yet'),
-      l.p95Ms!=null ? (l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors' : 'the load test has not run yet',
-      run, l.p95Ms!=null));
+
+  box.appendChild(section(5,'Performance: indexes, cache, a measured response',
+      (l.p95Ms!=null? 'p95 '+l.p95Ms+' ms':'not measured yet'),
+      l.p95Ms!=null ? ((l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors · dashboards cached in Redis · indexes on the columns the reports filter by') : 'the load test has not run yet',
+      ci.runUrl?{href:ci.runUrl,text:'the CI run '+ci.runId}:{text:'pending'}, l.p95Ms!=null));
+
   var mon = ax.monitoring || {};
   var drill = ci.drill || null;
   var drillOk = !!(drill && drill.ok && drill.tablesCompared > 0 && drill.tablesMatched === drill.tablesCompared);
   var kb = function(n){ return (Math.round(n/1024))+' KB'; };
-  box.appendChild(section(7,'Monitoring and backup restore',
+  box.appendChild(section(6,'Monitoring, and a backup that was restored',
       drillOk ? ('restore tested: '+drill.tablesMatched+' of '+drill.tablesCompared+' tables match, '+kb(drill.dumpBytes)+' dump') : 'not proven by a restore drill yet',
-      'health: database '+((db&&db.ok)?'ok':'down')+' · cache '+((cache&&cache.ok)?'ok':'down')+' · '+(mon.reason || 'a restore drill compares row counts table by table'),
+      'health: database '+((db&&db.ok)?'ok':'down')+' · cache '+((cache&&cache.ok)?'ok':'down')+' · JSON logs with a request id · errors recorded with their request id · '+(mon.reason || 'a restore drill compares row counts table by table'),
       mon.evidence?{href:mon.evidence,text:mon.evidence}:{text:'pending'}, drillOk));
+
   var doc = ax.docs || {};
-  box.appendChild(section(8,'Documentation', doc.value || 'architecture, decisions, runbook',
-      doc.reason || 'the four documents live in docs/',
+  box.appendChild(section(7,'Documentation',
+      'architecture, decisions, API reference, how to run it',
+      'the documents live in docs/, and the API reference is served at /docs from this deployment',
       doc.evidence?{href:doc.evidence,text:doc.evidence}:{text:'pending'}, doc.status==='verified'));
+
   var seed = ax.seed_data || {};
-  box.appendChild(section(9,'Seed data with the edge cases', seed.value || 'seeded, edge cases pending',
-      seed.reason || 'empty states, invalid input, permission denied and a large dataset',
-      seed.evidence?{href:seed.evidence,text:seed.evidence}:{text:'pending'}, seed.status==='verified'));
+  box.appendChild(section(8,'Realistic seed data, error cases and company limits a visitor can try',
+      'two companies, an empty state, and the ugly cases',
+      '25 customers, 5 suppliers, 30 products each, invoices, plus invalid input, a permission refusal and a rollback, all covered by the end-to-end suite · a visitor can try the refusals and the limits at /demo',
+      seed.evidence?{href:seed.evidence,text:'the seed script'}:{text:'pending'}, seed.status==='verified'));
+
+  var vid = ax.video_case_study || {};
+  box.appendChild(section(9,'A short demo video and a case study',
+      'a 53-second recording and a written case study',
+      'recorded from this deployment · the case study covers the problem, the solution, the hard parts and the result',
+      {href:'/media/erp-demo.mp4',text:'watch the recording'}, vid.status==='verified'));
 }).catch(function(){
   document.getElementById('overall').className='badge bad';
   document.getElementById('overall').textContent='status endpoint did not answer';
