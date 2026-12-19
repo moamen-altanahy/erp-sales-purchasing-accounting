@@ -30,6 +30,10 @@
       "destination": "/status.html"
     },
     {
+      "source": "/demo",
+      "destination": "/demo.html"
+    },
+    {
       "source": "/axes.json",
       "destination": "/axes.json"
     },

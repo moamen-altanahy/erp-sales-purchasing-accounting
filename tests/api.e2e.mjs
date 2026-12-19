@@ -261,10 +261,13 @@ async function main() {
   ok((await call('GET', '/reports/customer-aging', acct.token)).status === 200, 'aging report works');
 
   console.log('== 14. The guided demo, unauthenticated');
-  const demoAudit = await call('GET', '/demo/audit', null);
-  ok(demoAudit.status === 200 && Array.isArray(demoAudit.data) && demoAudit.data.length > 0, 'the demo reads the audit trail without a login', demoAudit.status);
   const demoWrite = await call('POST', '/demo/note', null, { note: 'e2e visitor note' });
   ok(demoWrite.status === 201 || demoWrite.status === 200, 'the demo writes a demo row', demoWrite.status);
+  const demoAudit = await call('GET', '/demo/audit', null);
+  ok(demoAudit.status === 200 && Array.isArray(demoAudit.data) && demoAudit.data.length > 0, 'the demo reads the audit trail without a login', demoAudit.status);
+  const demoActions = (demoAudit.data || []).map((r) => r.action);
+  ok(demoActions.every((a) => String(a).startsWith('demo.')), 'the public demo never returns a business row from the audit log', demoActions);
+  ok((demoAudit.data || []).some((r) => r.note === 'e2e visitor note'), 'the row the demo just wrote comes back');
   const pings = [];
   for (let i = 0; i < 6; i++) pings.push((await call('POST', '/demo/ping', null, {})).status);
   ok(pings.includes(429), 'the demo ping is rate limited (429)', pings);

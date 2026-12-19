@@ -75,12 +75,17 @@ const status = {
         errors: load?.errors ?? 0,
     },
     drill: drill
-        ? {
-              ok: !!drill.ok,
-              dumpBytes: drill.dumpBytes ?? 0,
-              tablesCompared: Object.keys(drill.tables || {}).length,
-              tablesMatched: Object.values(drill.tables || {}).filter((t) => t.match).length,
-          }
+        ? (() => {
+              const compared = Object.keys(drill.tables || {}).length;
+              const matched = Object.values(drill.tables || {}).filter((t) => t.match).length;
+              return {
+                  // A drill that compared no tables proves nothing, whatever its own ok flag says.
+                  ok: !!drill.ok && compared > 0 && matched === compared,
+                  dumpBytes: drill.dumpBytes ?? 0,
+                  tablesCompared: compared,
+                  tablesMatched: matched,
+              };
+          })()
         : null,
     staging: {
         url: process.env.STAGING_URL || null,

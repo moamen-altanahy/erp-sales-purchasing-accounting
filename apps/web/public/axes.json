@@ -1,27 +1,31 @@
 {
   "staging": {
     "status": "pending",
-    "reason": "the staging branch deploys a preview build, but it has no database of its own yet, so staging is not offered",
+    "reason": "the staging project and its own database exist; its first build has not run yet, because the daily deployment allowance was spent before it could start",
     "value": "not deployed yet"
   },
   "security": {
     "status": "verified",
-    "value": "roles and permissions per company, per-route guards, a rate limit with Retry-After, security headers, and an activity log row for every create, update, post, cancel and payment",
-    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/docs/ARCHITECTURE.md"
+    "value": "enforced on every route, and proven by tests",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/docs/ARCHITECTURE.md",
+    "reason": "per-route permissions · an audit row for each write with who, what, which record, when, the ip and the request id · rate limits on login and register"
   },
   "monitoring": {
     "status": "verified",
-    "value": "health with database and cache checks, JSON logs with request ids, and a restore drill that compares row counts table by table",
-    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/scripts/backup-restore-drill.mjs"
+    "value": "health with dependency checks, and a restore that was performed",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/scripts/backup-restore-drill.mjs",
+    "reason": "a restore drill dumps the database, restores it into a scratch database and compares row counts table by table"
   },
   "docs": {
     "status": "verified",
-    "value": "architecture, decisions, runbook, case study, the standard",
-    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs"
+    "value": "architecture, decisions, runbook, API reference, case study",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
+    "reason": "the documents live in docs/, and the API reference is served at /docs"
   },
   "seed_data": {
     "status": "verified",
-    "value": "two companies, 25 customers, 5 suppliers, 30 products each and a set of invoices, seeded idempotently, plus the refusal and rollback cases covered by the end-to-end suite",
-    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/README.md"
+    "value": "two companies, an empty state, and the ugly cases",
+    "evidence": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/README.md",
+    "reason": "25 customers, 5 suppliers, 30 products each, invoices, plus invalid input, a permission refusal and a rollback, all covered by the end-to-end suite"
   }
 }
