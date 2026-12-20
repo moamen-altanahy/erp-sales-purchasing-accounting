@@ -7,7 +7,9 @@ import { logJson } from '../../common/logger';
 
 const STARTED_AT = Date.now();
 const VERSION = process.env.APP_VERSION || '1.1.0';
-const COMMIT = process.env.GIT_COMMIT || 'dev';
+// Vercel knows which commit it built and exports it; without this the field read "dev" on every
+// deployment, which is exactly the question a reader of the health check is trying to answer.
+const COMMIT = process.env.GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || 'dev';
 
 /** Liveness and readiness in one call: the process, the database and the cache. */
 @ApiTags('health')
