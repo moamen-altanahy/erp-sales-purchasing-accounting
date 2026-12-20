@@ -10,6 +10,9 @@ const VERSION = process.env.APP_VERSION || '1.1.0';
 // Vercel knows which commit it built and exports it; without this the field read "dev" on every
 // deployment, which is exactly the question a reader of the health check is trying to answer.
 const COMMIT = process.env.GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || 'dev';
+// Which branch this build came from, so a page can read the numbers of its own environment rather
+// than of whichever branch happens to be the default.
+const BRANCH = process.env.GIT_BRANCH || process.env.VERCEL_GIT_COMMIT_REF || 'dev';
 
 /** Liveness and readiness in one call: the process, the database and the cache. */
 @ApiTags('health')
@@ -49,6 +52,7 @@ export class HealthController {
             status: ok ? 'ok' : 'degraded',
             version: VERSION,
             commit: COMMIT,
+            branch: BRANCH,
             uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
             checks,
         };

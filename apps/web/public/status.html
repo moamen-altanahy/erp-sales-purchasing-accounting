@@ -61,12 +61,21 @@ function section(n,title,value,why,evidence,ok){
 }
 // The numbers file is committed by CI after every run. Reading it over HTTP means the page shows the
 // newest run without a build, and the baked copy below is the fallback when that fetch fails.
-var NUMBERS_URL = 'https://raw.githubusercontent.com/moamen-altanahy/erp-sales-purchasing-accounting/main/status.json';
-Promise.all([
-  fetch('/api/status').then(function(r){return r.json();}),
-  fetch('/axes.json').then(function(r){return r.json();}).catch(function(){return {};}),
-  fetch(NUMBERS_URL, {cache: 'no-store'}).then(function(r){return r.ok ? r.json() : null;}).catch(function(){return null;})
-]).then(function(both){
+// The numbers come from the branch this deployment was built from: a staging page showing
+// production's numbers would be the same lie in the other direction.
+function numbersUrl(branch) {
+  var b = branch === 'staging' ? 'staging' : 'main';
+  return 'https://raw.githubusercontent.com/moamen-altanahy/erp-sales-purchasing-accounting/' + b + '/status.json';
+}
+fetch('/api/health').then(function(r){return r.json();}).catch(function(){return null;}).then(function(h){
+  var live = (h && (h.data || h)) || {};
+  var url = numbersUrl(live.branch);
+  return Promise.all([
+    fetch('/api/status').then(function(r){return r.json();}),
+    fetch('/axes.json').then(function(r){return r.json();}).catch(function(){return {};}),
+    fetch(url, {cache: 'no-store'}).then(function(r){return r.ok ? r.json() : null;}).catch(function(){return null;})
+  ]);
+}).then(function(both){
   window.__AXES = both[1]||{}; var payload = both[0];
   var s = payload.data || payload;
   var latest = both[2];
@@ -101,7 +110,13 @@ Promise.all([
   var st = ax.staging || {};
   box.appendChild(section(3,'CI/CD, and a staging environment on its own database',
       (ci.generated && ci.runId) ? ('CI deployed run '+ci.runId+(stagingLive?' · staging live':' · staging pending')) : 'no run has written its numbers yet',
-      (ci.generated && ci.runId) ? ((window.__NUMBERS_LATEST ? 'numbers from the latest run · ' : '') + 'commit '+String(ci.commit||'').slice(0,7)+' on '+ci.branch+' · '+(stagingLive ? ('staging health '+ci.staging.healthUrl) : (st.reason || 'the staging environment has no build yet'))) : 'the workflow has not committed its numbers',
+      (ci.generated && ci.runId)
+        ? ((window.__NUMBERS_LATEST ? 'numbers from the latest run · ' : '') + 'commit '+String(ci.commit||'').slice(0,7)+' on '+ci.branch
+           + (live.commit && live.commit !== 'dev' && String(ci.commit||'').slice(0,7) !== String(live.commit).slice(0,7)
+              ? ' · this page is served by ' + String(live.commit).slice(0,7)
+              : '')
+           + ' · ' + (stagingLive ? ('staging health '+ci.staging.healthUrl) : (st.reason || 'the staging environment has no build yet')))
+        : 'the workflow has not committed its numbers',
       stagingLive ? {href:ci.staging.url,text:'the staging environment'} : (ci.runUrl?{href:ci.runUrl,text:'open the run'}:{text:'pending'}), !!(ci.generated && stagingLive)));
 
   var sec = ax.security || {};
