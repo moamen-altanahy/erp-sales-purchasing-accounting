@@ -6,7 +6,7 @@ A working ERP for a small trading company: customers, suppliers, products, sales
 invoices, sales returns, stock movements, payments, double entry accounting, financial statements,
 activity log, backups and an invoice PDF. Arabic UI (RTL), multi company, role based permissions.
 
-**Stack:** NestJS + TypeORM + PostgreSQL + Redis (API), React + Vite + Tailwind (web), Nginx (proxy),
+**Stack:** NestJS + TypeORM + PostgreSQL, with Redis for the report cache where it is available (API), React + Vite + Tailwind (web), Nginx (proxy),
 Docker Compose for the whole stack.
 
 ---
@@ -42,7 +42,7 @@ Change these before using the system for real data.
 ## 2. Running without Docker (development)
 
 ```bash
-# 1. Postgres 16 and Redis 7 must be reachable on localhost:5432 / 6379
+# 1. Postgres 16 must be reachable on localhost:5432, Redis 7 on 6379 (optional, see below)
 #    DB defaults: user erp, password erp_pass, database erp_db (override with DB_* env vars)
 
 # 2. API
@@ -97,7 +97,10 @@ Useful scripts: `npm run build` (type check + build), `node dist/seed/seed.js` (
 **Platform**
 - Multi company with hard isolation (every query is scoped by `company_id`; cross company access is 404).
 - Roles and permissions per company, super admin only for company management.
-- Redis cached dashboard and reports, invalidated on every write.
+- Redis cached dashboard and reports, invalidated on every write. The cache is optional: with no
+  `REDIS_URL` the API uses an in-process cache, and on a serverless host that is the default, because
+  a Redis client pointed at localhost there can never connect. `/api/health` names the driver it is
+  actually using, so the claim is checkable rather than assumed.
 - Activity log of every create, update, post, cancel and payment.
 - Backup: JSON export per company (`GET /backup/export`, no password hashes) and SQL dumps via
   `scripts/backup.sh` / `scripts/restore.sh`.

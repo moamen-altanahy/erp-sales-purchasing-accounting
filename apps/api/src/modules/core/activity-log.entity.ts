@@ -2,6 +2,8 @@ import { Entity, Column, Index } from 'typeorm';
 import { TenantEntity } from '../../common/entities/base.entity';
 
 @Entity('activity_logs')
+// The audit list and the demo's own read both ask for one company's rows, newest first.
+@Index(['companyId', 'createdAt'])
 export class ActivityLog extends TenantEntity {
   @Index()
   @Column({ name: 'user_id', type: 'uuid', nullable: true }) userId: string;

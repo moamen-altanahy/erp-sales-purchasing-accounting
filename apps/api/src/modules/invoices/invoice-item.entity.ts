@@ -16,6 +16,8 @@ export class InvoiceItem extends BaseEntity {
 
     invoice: Invoice;
 
+    // The sales-by-product report groups items by product, and stock costing reads them too.
+    @Index()
     @Column({ name: 'product_id', type: 'uuid' })
     productId: string;
 
