@@ -1,134 +1,118 @@
-# Runbook
+# Runbook — ERP
 
-What to do when something is wrong, and how to do the routine things without guessing.
+Everything an operator needs at 2 a.m., in the order they need it.
 
-## Run it locally
-
-```bash
-docker compose up -d                 # Postgres 16 and Redis 7
-cd apps/api && npm ci && npm run start:dev
-cd apps/web && npm ci && npm run dev # http://localhost:5173, proxies /api to 3000
-```
-
-Without Docker, any Postgres works: set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`. Redis
-is optional; without `REDIS_URL` the cache driver falls back to memory and `/api/health` says so.
-
-Logins are in the README. All seeded accounts share the password `Admin@123`.
-
-## Seed
-
-The seed runs at boot when `SEED_ON_BOOT=true`. It is idempotent: two markers in `seed_state`
-(`base_seed_v1`, `edge-cases-v1`) gate the two halves, each written inside the transaction it
-describes. A failed seed rolls back whole and retries on the next boot.
-
-To seed by hand:
+## 1. Check the service
 
 ```bash
-cd apps/api && npm run build && SEED_ON_BOOT=true node dist/main.js   # then stop it
+curl -s https://erp-accounting-two.vercel.app/api/health | jq .
+curl -s https://erp-accounting-two.vercel.app/api/status | jq '.tests, .coverage.lines, .load.p95Ms'
 ```
 
-Every boot logs one line with the row count of all twelve tables it fills, and the same counts are
-served at `GET /api/demo/seed`. If a count is zero, the seed did not finish: check the log for the
-error before assuming the data is there.
+`/api/health` answers 200 with `checks.db.ok` and `checks.cache.ok`, or 503 when one of them is down.
+`checks.cache.driver` says `redis` or `memory`, which is how you know which deployment you are looking
+at. `/api/status` serves the numbers the last CI run wrote; `runUrl` in it links to that run.
 
-To start over, drop the database and let it rebuild. There is no partial-reseed mode on purpose.
+## 2. Run it locally
 
-## Deploy
+The whole stack, as the README promises:
 
-Deployment is a push. Nothing else.
+```bash
+cp .env.example .env            # set JWT_SECRET to a long random string
+docker compose up -d --build    # db (Postgres 16), redis (Redis 7), api, web, proxy
+open http://localhost:8080      # the app; /api is proxied to the api container
+```
 
-| Change | Push to | What happens |
+First boot seeds two companies, 25 customers, 5 suppliers and 30 products each, and invoices when
+`SEED_INVOICES` is set. Demo logins are in the README (`admin@erp.local`, `nile.manager@erp.local`,
+`nile.sales@erp.local`, `nile.accountant@erp.local`, `alex.manager@erp.local`; password `Admin@123`).
+Change them before the system holds real data.
+
+The API on its own:
+
+```bash
+cd apps/api && npm ci && npm run build && node dist/main.js   # listens on PORT, default 3000
+```
+
+## 3. Environment
+
+| Variable | Meaning |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME` | Postgres connection (`.env.example` defaults are the compose ones) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_URL` | Redis; when unset the app uses `MemoryCache` |
+| `JWT_SECRET`, `JWT_EXPIRES` | signing secret and token lifetime (`12h` default) |
+| `DEFAULT_TAX_RATE` | 14 in the seed and in `.env.example` |
+| `THROTTLE_LIMIT`, `THROTTLE_TTL_MS` | per-client request budget; CI raises the limit |
+| `SEED_ON_BOOT`, `SEED_INVOICES` | seed on first boot, and how many invoices per company |
+| `CHROME_PATH` | Chrome binary used by the invoice PDF route |
+| `APP_VERSION`, `GIT_COMMIT` | reported by `/api/health` |
+
+## 4. Tests, the way CI runs them
+
+```bash
+cd apps/api
+npx tsc -p tsconfig.json                                   # type check
+RUN_INTEGRATION=1 npx jest --coverage --json --outputFile=test-results.json
+node dist/main.js &                                        # then wait for /api/health
+node tests/api.e2e.mjs                                     # 260 lines of end-to-end checks
+node scripts/load-test.mjs                                 # LOAD_REQUESTS=300, LOAD_CONCURRENCY=15
+node scripts/backup-restore-drill.mjs                      # dump, restore, compare, drop
+```
+
+The CI job runs these against Postgres 16 and Redis 7 service containers, then
+`scripts/status-report.mjs` writes `apps/api/src/modules/core/status.generated.ts` and commits it back.
+`make test` runs the end-to-end suite against a running stack.
+
+## 5. Deploy
+
+- **Hosted:** push to `main`. GitHub Actions runs the pipeline; Vercel builds the same commit. The
+  status file is committed by CI after the pipeline passes, and the deployment that follows carries
+  those numbers. `staging` builds too, but has no database of its own (see `docs/DECISIONS.md`).
+- **Compose:** `make up`, `make down`, `make reset` (drops the volumes and reseeds), `make logs`,
+  `make seed`, `make psql`.
+
+## 6. Rollback
+
+Revert the offending commit on `main` and push. Vercel redeploys the previous commit; the status file
+follows the code, so the page never describes a version that is not serving. On Compose, check out the
+previous tag and `make up` again; the database keeps its data, so a rollback that depends on a schema
+change needs the matching migration, and this project has no destructive migration to undo.
+
+## 7. Backup and restore
+
+```bash
+./scripts/backup.sh                       # pg_dump -Fc into ./backups, keeps 14 days
+./scripts/restore.sh backups/erp-<stamp>.dump   # asks for YES, then overwrites the database
+node scripts/backup-restore-drill.mjs     # the rehearsal: dump → scratch database → compare → drop
+```
+
+The drill prints `tablesCompared` and `tablesMatched`; CI fails the build when they differ, and the
+numbers on `/api/status` (`drill.ok`) come from that run.
+
+## 8. Seed
+
+`SEED_ON_BOOT=true` seeds on the first boot only: a `seed_state` marker is written in the same
+transaction as the data, so a crash mid-seed leaves nothing behind and the next boot starts clean.
+`make seed` (or `npm run seed` in `apps/api`) re-runs it against a running stack.
+`src/seed/edge-cases.ts` adds the ugly cases the demo walks through: an empty company, a product with
+no stock, an overdue invoice, a refused payment.
+
+## 9. When something looks wrong
+
+1. `curl -s <base>/api/health | jq .` — 503 means a dependency; the body names which one and how long
+   it took.
+2. `<base>/api/status` — the numbers of the last green run, with the run link.
+3. Take the request id from the response header `X-Request-ID` (it is in every error body too) and
+   grep the logs for it: the access line and the error line carry the same id.
+4. `curl -s <base>/api/errors/summary` — client-side errors in the last 24 hours with their request ids.
+5. `curl -s <base>/api/activity-logs` (as an admin) — who wrote what, when.
+
+| Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| anything | `main` | CI runs, writes the numbers file, commits it back, Vercel deploys production |
-| anything | `staging` | the `erp-staging` project builds the same code against the staging database |
-
-```bash
-git fetch && git rebase origin/main
-npm --prefix apps/api run build && (cd apps/api && RUN_INTEGRATION=1 npx jest --coverage)
-node tests/api.e2e.mjs          # needs a running API and a seeded database
-git push origin main            # one push, not one per fix
-```
-
-Before pushing, run the full suite locally on the exact head. `STANDARD.md` section 8 says why.
-
-The account allows a fixed number of deployments a day across every project. Batch work into one
-push. Do not deploy to look at a change, and do not fire the deploy hook: a hook spends the same
-allowance and is refused when it is gone.
-
-## Environment variables
-
-| Name | Where | What |
-| --- | --- | --- |
-| `DATABASE_URL` | both Vercel projects | the Neon connection string for that environment |
-| `JWT_SECRET` | both | signing key; rotating it signs everyone out |
-| `CACHE_DRIVER` | optional | `redis` or `memory` |
-| `REDIS_URL` | optional | required when the driver is redis |
-| `SEED_ON_BOOT` | both | `true` seeds on boot; safe because the seed is idempotent |
-| `SEED_INVOICES` | optional | how many invoices the opening seed writes (default 40) |
-| `THROTTLE_LIMIT` | optional | requests per minute per address; raise it for a load test |
-
-Rotating `JWT_SECRET`: change it on the project, redeploy, then tell users to sign in again. Nothing
-else depends on it.
-
-Rotating the database password: rotate in Neon, update `DATABASE_URL` on both projects, redeploy.
-The old connection keeps working until Neon drops it, so there is no downtime window to schedule.
-
-## When `/api/health` is not ok
-
-`/api/health` answers `{ status, checks: { db, cache } }`. Read the failing check:
-
-- **db not ok** — the database is unreachable or the credentials changed. Check the Neon branch is
-  not suspended, then check `DATABASE_URL` on the project. `/api/health` returns 503 in this state.
-- **cache not ok** — only when `CACHE_DRIVER=redis`. The app still serves, but `/api/health` reports
-  `degraded` with a 503, so any uptime monitor will page. Unset `REDIS_URL` and redeploy to fall back
-  to the memory driver while you fix Redis.
-- **the whole route 404s** — the deployment is not there. Check the project's latest deployment, not
-  the code: a 404 on `/api/health` with a working repository means the build never ran.
-
-The status page at `/status` also samples `/api/health` when it loads, so a stale numbers file cannot
-hide a dead database.
-
-## Restore from a backup
-
-A backup counts only once it has been restored.
-
-```bash
-DATABASE_URL=postgres://... node scripts/backup-restore-drill.mjs
-```
-
-It dumps the database, restores into a scratch database, compares row counts table by table, drops the
-scratch database, and exits non-zero if any table differs. The status page reads that exit status;
-a drill that compared nothing is not counted as proof.
-
-To restore into a real environment, from a dump:
-
-```bash
-pg_restore -d "$DATABASE_URL" --clean --no-owner backup.dump
-```
-
-Then run the drill against the restored database before pointing anything at it.
-
-## When CI is red
-
-Read the failing step, not the summary. Two steps are deliberately unforgiving:
-
-- **End-to-end suite** — it runs against a live API in the job. A failure here is usually a real
-  behaviour change, not flakiness.
-- **Backup and restore drill** — its own exit code decides the build, and it is not piped, so a
-  failed restore cannot ride a green build.
-
-If the failing test compares a whole JSON payload, that is the pattern `STANDARD.md` section 8 warns
-about: fix the assertion to name the fields it is about.
-
-## The guided demo
-
-`/demo` is public. It calls the real API and shows the raw answers. It writes only `demo.*` activity
-rows and never a business record; the duplicate probe rolls back. If the demo misbehaves, the first
-thing to check is the rate limit: `/api/demo/ping` allows five calls a minute per address.
-
-## Reading the status page
-
-Nine rows, one per production item. A row is green only when its own evidence exists; anything else
-reads Pending with the reason. The numbers commit is shown next to the deployed commit: when they
-differ, the page is one build behind the numbers, which is normal because the numbers are written at
-the end of the run and deployed after it.
+| 401 on every call | token expired (`JWT_EXPIRES`, 12 h) | sign in again |
+| 403 on one endpoint | the role lacks the permission code | check the role in `users`/`roles`; `PERMISSIONS` lists the codes |
+| 429 | throttler: 120/min per client, 10/min on login | raise `THROTTLE_LIMIT` only for a test run |
+| `الفاتورة غير موجودة` | wrong id, or the invoice belongs to another company | check `company_id` on the token |
+| `القيد غير متوازن` | a journal entry whose debits and credits differ | the caller built the entry wrong; the service refused it |
+| Stock went negative | should be impossible: the post path locks the product row | capture the request id and the invoice; treat as a bug |
+| PDF route 500 | no Chrome binary on the host | set `CHROME_PATH`, or use the Docker image |
