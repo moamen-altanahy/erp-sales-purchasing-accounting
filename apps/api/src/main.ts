@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe, Logger, INestApplicationContext } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
@@ -37,15 +37,22 @@ export async function createApp() {
     return app;
 }
 
+/**
+ * Seeds when SEED_ON_BOOT is true. Exported because the serverless entry (api/index.js) builds the app
+ * itself and never runs bootstrap(), so a seed that only lived there never ran on Vercel at all.
+ */
+export async function seedIfRequested(app: INestApplicationContext) {
+    if (process.env.SEED_ON_BOOT !== 'true') return;
+    try {
+         await runSeed(app);
+    } catch (e: any) {
+         new Logger('Seed').error(e?.message || String(e));
+    }
+}
+
 async function bootstrap() {
     const app = await createApp();
-    if (process.env.SEED_ON_BOOT === 'true') {
-         try {
-             await runSeed(app);
-         } catch (e) {
-             new Logger('Seed').error(e.message);
-         }
-    }
+    await seedIfRequested(app);
 
     await app.listen(process.env.PORT || 3000, '0.0.0.0');
     new Logger('Bootstrap').log(`API ready on port ${process.env.PORT || 3000}`);
