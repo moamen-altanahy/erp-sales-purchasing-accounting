@@ -7,6 +7,25 @@ import { MemoryCache } from './memory-cache';
 
 export const REDIS = 'REDIS_CLIENT';
 
+/**
+ * Which cache the app gets. Redis when it is configured, the in-process cache otherwise - and always
+ * in-process on a serverless host, where a Redis client pointed at localhost:6379 can never connect
+ * and would turn the health check red for a cache nobody asked for.
+ */
+export function cacheKind(env: NodeJS.ProcessEnv = process.env): 'redis' | 'memory' {
+    if (env.REDIS_URL) return 'redis';
+    if (env.CACHE_DRIVER === 'memory') return 'memory';
+    if (env.VERCEL) return 'memory';
+    return 'redis';
+}
+
+export function makeCache(cfg: ConfigService, env: NodeJS.ProcessEnv = process.env) {
+    if (cacheKind(env) === 'memory') return new MemoryCache() as any;
+    return env.REDIS_URL
+        ? new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 })
+        : new Redis({ host: cfg.get('redis.host'), port: cfg.get('redis.port'), maxRetriesPerRequest: 3 });
+}
+
 @Global()
 @Module({
      imports: [
@@ -37,13 +56,7 @@ export const REDIS = 'REDIS_CLIENT';
           {
                provide: REDIS,
                inject: [ConfigService],
-               useFactory: (cfg: ConfigService) =>
-                process.env.REDIS_URL
-                  ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 })
-                  : process.env.CACHE_DRIVER === 'memory'
-                  ? (new MemoryCache() as any)
-                  : new Redis({ host: cfg.get('redis.host'), port: cfg.get('redis.port'),
-maxRetriesPerRequest: 3 }),
+               useFactory: (cfg: ConfigService) => makeCache(cfg),
           },
      ],
 
