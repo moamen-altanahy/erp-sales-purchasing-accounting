@@ -51,7 +51,7 @@ jobs:
             --title "Deployment alert: health $CODE, errors in 24h $ERRORS" \
             --body "The scheduled watch found the production deployment outside its budget at $(date -u +%Y-%m-%dT%H:%M:%SZ). Health answered $CODE and /api/status reported $ERRORS recorded errors in the last 24 hours, against a budget of $ERROR_BUDGET.
 
-Health: $BASE/api/health
-Status: $BASE/api/status
-Runbook: docs/RUNBOOK.md, section 9." | tee /tmp/issue.txt
+          Health: $BASE/api/health
+          Status: $BASE/api/status
+          Runbook: docs/RUNBOOK.md, section 9." | tee /tmp/issue.txt
           exit 1
