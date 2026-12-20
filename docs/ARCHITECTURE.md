@@ -92,7 +92,9 @@ The surface, as declared by the controllers (`apps/api/src/modules/**/*.controll
 - `users`: `GET`, `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id`
 - `activity-logs`: `GET /api/activity-logs`; `backup`: `GET /api/backup/export`
 - operations: `GET /api/health`, `GET /api/status`, `POST /api/errors`, `GET /api/errors/summary`
-- `demo`: `POST /api/demo/ping`, `POST /api/demo/note`, `GET /api/demo/audit` (the guided in-app demo)
+- `demo`: `POST /api/demo/ping`, `POST /api/demo/note`, `GET /api/demo/audit`, `GET /api/demo/seed`,
+  `POST /api/demo/boundary`, `POST /api/demo/duplicate` (the guided in-app demo; it writes only `demo.*`
+  rows, never a business record, and the duplicate probe always rolls back)
 
 ## Where the numbers on the status page come from
 

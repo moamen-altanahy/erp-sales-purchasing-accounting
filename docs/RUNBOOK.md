@@ -97,6 +97,17 @@ transaction as the data, so a crash mid-seed leaves nothing behind and the next 
 `src/seed/edge-cases.ts` adds the ugly cases the demo walks through: an empty company, a product with
 no stock, an overdue invoice, a refused payment.
 
+On the hosted deployment the seed is called from `api/index.js`, not from `bootstrap()`: the serverless
+entry builds the app itself with `createApp()` + `app.init()` and never runs `bootstrap()`, so a seed
+that lived only there would never run on Vercel. Both entries call the same exported
+`seedIfRequested(app)`, guarded by `SEED_ON_BOOT`, and the function's `maxDuration` is 60 seconds so a
+first boot against a remote database has room to finish.
+
+To check the seed from outside, without a log: `GET /api/demo/seed` returns the row count of every
+table it fills plus the `seed_state` markers. A table reads `"missing"` when the schema is not there,
+and `seedMarkers: null` means the seed was never entered at all - which is a different fault from a
+seed that ran and rolled back.
+
 ## 9. When something looks wrong
 
 1. `curl -s <base>/api/health | jq .` — 503 means a dependency; the body names which one and how long
