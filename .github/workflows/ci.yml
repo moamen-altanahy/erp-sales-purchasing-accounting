@@ -110,7 +110,8 @@ jobs:
             --load load-results.json \
             --drill drill.json \
             --e2e-log e2e.log \
-            --out apps/api/src/modules/core/status.generated.ts
+            --out apps/api/src/modules/core/status.generated.ts \
+            --json-out status.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -128,7 +129,7 @@ jobs:
         run: |
           git config user.name "ci-status"
           git config user.email "ci-status@users.noreply.github.com"
-          git add apps/api/src/modules/core/status.generated.ts
+          git add apps/api/src/modules/core/status.generated.ts status.json
           git diff --staged --quiet || git commit -m "chore(status): numbers from run ${{ github.run_id }} [skip ci]"
           git push
 
