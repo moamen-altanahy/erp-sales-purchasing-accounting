@@ -20,6 +20,9 @@ export type InvoiceStatus =
 @Index(['companyId', 'number'], { unique: true })
 @Index(['companyId', 'date'])
 @Index(['companyId', 'status'])
+// The aging report asks for open invoices of one company whose due date has passed, and the
+// dashboard counts what is overdue; without this the planner reads every invoice of the company.
+@Index(['companyId', 'dueDate', 'status'])
 export class Invoice extends TenantEntity {
 
     @Column() number: string;

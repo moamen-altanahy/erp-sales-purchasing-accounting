@@ -10,6 +10,8 @@ export type PaymentMethod = 'cash' | 'bank' | 'card' | 'cheque';
 @Entity('payments')
 @Index(['companyId', 'number'], { unique: true })
 @Index(['companyId', 'date'])
+// Every invoice read sums its own payments, and the payment path locks by invoice.
+@Index(['invoiceId'])
 
 export class Payment extends TenantEntity {
     @Column()

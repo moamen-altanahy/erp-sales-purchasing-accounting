@@ -7,6 +7,8 @@ export type MovementType =
   | 'purchase' | 'purchase_cancel' | 'purchase_return' | 'adjustment';
 
 @Entity('inventory_movements')
+// Stock and valuation ask for one company's movements of one product up to a date.
+@Index(['companyId', 'productId', 'date'])
 export class InventoryMovement extends TenantEntity {
   @Index()
   @Column({ name: 'product_id', type: 'uuid' }) productId: string;
