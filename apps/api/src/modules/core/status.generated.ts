@@ -4,40 +4,40 @@
  */
 export const STATUS = {
     "generated": true,
-    "generatedAt": "2026-12-18T20:00:00.149Z",
-    "commit": "80439951d9342aefb598bdeb550d24325314b0bc",
+    "generatedAt": "2026-12-20T00:38:31.523Z",
+    "commit": "98d2ef4ca45db5407480d2f81c9846b7639fa3ef",
     "branch": "main",
-    "runId": "50377004512",
-    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50377004512",
+    "runId": "50560296954",
+    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50560296954",
     "tests": {
-        "unit": 37,
-        "integration": 0,
-        "e2e": 92,
-        "total": 129,
-        "passed": 129,
+        "unit": 25,
+        "integration": 19,
+        "e2e": 105,
+        "total": 149,
+        "passed": 149,
         "failed": 0
     },
     "coverage": {
-        "statements": 56.86,
-        "branches": 32.26,
-        "functions": 41.23,
-        "lines": 59.5
+        "statements": 55.92,
+        "branches": 32.02,
+        "functions": 40.18,
+        "lines": 58.29
     },
     "load": {
-        "p95Ms": 33.5,
+        "p95Ms": 28.8,
         "requests": 300,
         "errors": 0
     },
     "drill": {
         "ok": true,
-        "dumpBytes": 157270,
+        "dumpBytes": 158879,
         "tablesCompared": 10,
         "tablesMatched": 10
     },
     "staging": {
-        "url": null,
-        "healthUrl": null,
-        "checkedAt": null
+        "url": "https://erp-staging-xi.vercel.app",
+        "healthUrl": "https://erp-staging-xi.vercel.app/api/health",
+        "checkedAt": "2026-12-20T00:38:31.523Z"
     },
     "security": {
         "proven": true,
@@ -50,11 +50,11 @@ export const STATUS = {
         ]
     },
     "evidence": {
-        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50377004512",
-        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50377004512",
-        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50377004512",
+        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50560296954",
+        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50560296954",
+        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50560296954",
         "security": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/common/middleware/request-context.middleware.ts",
-        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50377004512",
+        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50560296954",
         "monitoring": "https://erp-accounting-two.vercel.app/api/health",
         "docs": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
         "seed": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/seed/edge-cases.ts"
