@@ -44,13 +44,27 @@ export class DemoController {
     @Get('seed')
     async seedCounts() {
         const tables = ['companies', 'users', 'customers', 'suppliers', 'products', 'invoices', 'invoice_items', 'journal_entries', 'journal_lines', 'payments', 'inventory_movements', 'activity_logs'];
-        const out: Record<string, number> = {};
+        const rows: Record<string, number | string> = {};
         for (const t of tables) {
-            const rows = await this.ds.query(`SELECT count(*)::int AS n FROM ${t}`);
-            out[t] = rows[0].n;
+            try {
+                const r = await this.ds.query(`SELECT count(*)::int AS n FROM ${t}`);
+                rows[t] = r[0].n;
+            } catch (e: any) {
+                // A table that does not exist is an answer, not a 500: it tells you the schema is not
+                // there and which half of the seed never ran.
+                rows[t] = 'missing';
+            }
         }
-        const markers = await this.ds.query(`SELECT key FROM seed_state ORDER BY key`);
-        return { rows: out, seedMarkers: markers.map((m: any) => m.key) };
+        let seedMarkers: string[] | null = null;
+        try {
+            const markers = await this.ds.query(`SELECT key FROM seed_state ORDER BY key`);
+            seedMarkers = markers.map((m: any) => m.key);
+        } catch {
+            // seed_state is created before the seed's transaction, so a missing table means the seed
+            // never started at all - the flag was off, not the data.
+            seedMarkers = null;
+        }
+        return { rows, seedMarkers };
     }
 
     /** Zero, negative and an absurd number, refused by the same validation an invoice line uses. */
