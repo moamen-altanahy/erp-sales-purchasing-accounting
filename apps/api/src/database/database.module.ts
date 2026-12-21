@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { MemoryCache } from './memory-cache';
+import { EnsureActivityLogColumns1797000000000 } from './migrations/1797000000000-ensure-activity-log-columns';
 
 export const REDIS = 'REDIS_CLIENT';
 
@@ -46,6 +47,14 @@ export function makeCache(cfg: ConfigService, env: NodeJS.ProcessEnv = process.e
 
                 autoLoadEntities: true,
                 synchronize: process.env.DB_SYNC !== 'false',
+
+                // A deployed database is never synchronised (DB_SYNC=false), so a column added to
+                // an entity after the table was created has to arrive as a migration. Without
+                // this, the app boots happily and every write that touches the new column fails
+                // at runtime - which is exactly what happened to activity_logs.ip in production.
+                migrations: [EnsureActivityLogColumns1797000000000],
+                migrationsRun: process.env.RUN_MIGRATIONS !== 'false',
+                migrationsTableName: 'schema_migrations',
 
                 logging: ['error'],
                } as any),
