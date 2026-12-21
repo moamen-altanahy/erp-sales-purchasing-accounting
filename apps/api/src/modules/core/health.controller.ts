@@ -7,7 +7,10 @@ import { logJson } from '../../common/logger';
 
 const STARTED_AT = Date.now();
 const VERSION = process.env.APP_VERSION || '1.1.0';
-const COMMIT = process.env.GIT_COMMIT || 'dev';
+// The deployment host sets VERCEL_GIT_COMMIT_SHA; a container sets GIT_COMMIT. Reporting the
+// commit that is actually serving is what lets a reader match the live answer to a build.
+const COMMIT = process.env.GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || 'dev';
+const BRANCH = process.env.GIT_BRANCH || process.env.VERCEL_GIT_COMMIT_REF || 'dev';
 
 /** Liveness and readiness in one call: the process, the database and the cache. */
 @ApiTags('health')
@@ -47,6 +50,7 @@ export class HealthController {
             status: ok ? 'ok' : 'degraded',
             version: VERSION,
             commit: COMMIT,
+            branch: BRANCH,
             uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
             checks,
         };

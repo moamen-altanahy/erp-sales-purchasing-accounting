@@ -88,3 +88,27 @@ transactional and multi-tenant; a mocked repository cannot show either.
 
 **Assertions name the fields they are about.** Whole-object equality turns every new field into a red
 build on a public repository. See `STANDARD.md` section 8.
+
+## Schema changes on a deployed database
+
+**A deployed database is never synchronised, so every column change ships as a migration.** The
+deployment runs with `DB_SYNC=false`; `synchronize` stays on for local work and for CI, where the
+database is created from scratch on every run. On 21 December the production audit table was
+missing the `ip` and `request_id` columns that had been added to the entity three days earlier.
+Nothing failed at boot. The invoice audit insert failed with `column "ip" does not exist` inside
+its transaction, and the two public demo routes that touch the audit table answered 500 - while CI
+stayed green, because CI's database was created with the columns already in it.
+
+Two changes came out of it, and both are permanent:
+
+- **Migrations run at boot.** `migrationsRun` is on unless `RUN_MIGRATIONS=false`, and every
+  migration is written to be idempotent (`ADD COLUMN IF NOT EXISTS`, guarded by `to_regclass`) so
+  it is harmless on a fresh database and on a database that already has the change.
+- **A schema-drift test compares the code to the database.** `test/integration/api.spec.ts` reads
+  `information_schema.columns` for every entity and fails when the code maps a column the database
+  does not have. A test that only ever runs against a freshly created database cannot see drift;
+  this one reads the database's own catalogue and names the table and the missing columns.
+
+**Health reports the commit that is serving.** The deployment host sets `VERCEL_GIT_COMMIT_SHA`
+and a container sets `GIT_COMMIT`; `/api/health` and `/api/status` now answer with the same value,
+so a reader can match the live answer to a build without asking anyone.
