@@ -13,7 +13,7 @@
         <script type="module" src="/src/main.tsx"></script>
     <style id="upgrade-badge-pad">body{padding-bottom:56px}</style><script id="upgrade-badge">(function(){
 if (window.__upgradeBadgeLoaded) return; window.__upgradeBadgeLoaded = true;
-var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "tests": "92 + 5", "axes": [{"title": "Permissions and security", "points": ["Every route requires a token except sign-in and two self-service calls; each route names the permission it needs and a wrong role gets 403.", "The token carries identity only: role permissions, company and active status are read from the database on every request, so a change takes effect immediately.", "Company data is separated inside the query. Roles are company-scoped, the global admin role cannot be assigned, and a role's permissions must be ones the granter already holds.", "You can test it: sign in as the sales rep and open the journal, or ask for the user list; both answer 403."]}, {"title": "Error handling", "points": ["Every response carries X-Request-ID, and an error body repeats it so a report can be traced to one request.", "Database errors are mapped: a duplicate is 409, a bad reference or malformed id is 400, and a 500 never carries the driver's own text.", "Security headers on every response: nosniff, frame-deny, referrer-policy, permissions-policy, HSTS."]}, {"title": "Performance with larger data", "points": ["Page size is capped at 100; asking for more is a 400 with the reason, so no client can pull the whole table.", "Composite indexes on invoices by company and date, invoices by company and status, and payments by company and date."]}, {"title": "Reliable tests", "points": ["Five permission tests that need no database, two of which fail on the previous code and pass now.", "The end-to-end suite covers authentication, role permissions, invoices, payments, stock, the journal and the reports."]}], "meta": "Checked on the live URL after the deploy."};
+var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "axes": [{"title": "Permissions and security", "points": ["Every route requires a token except sign-in and two self-service calls; each route names the permission it needs and a wrong role gets 403.", "The token carries identity only: role permissions, company and active status are read from the database on every request, so a change takes effect immediately.", "Company data is separated inside the query. Roles are company-scoped, the global admin role cannot be assigned, and a role's permissions must be ones the granter already holds.", "You can test it: sign in as the sales rep and open the journal, or ask for the user list; both answer 403."]}, {"title": "Error handling", "points": ["Every response carries X-Request-ID, and an error body repeats it so a report can be traced to one request.", "Database errors are mapped: a duplicate is 409, a bad reference or malformed id is 400, and a 500 never carries the driver's own text.", "Security headers on every response: nosniff, frame-deny, referrer-policy, permissions-policy, HSTS."]}, {"title": "Performance with larger data", "points": ["Page size is capped at 100; asking for more is a 400 with the reason, so no client can pull the whole table.", "Composite indexes on invoices by company and date, invoices by company and status, and payments by company and date."]}, {"title": "Reliable tests", "points": ["Five permission tests that need no database, two of which fail on the previous code and pass now.", "The end-to-end suite covers authentication, role permissions, invoices, payments, stock, the journal and the reports."]}], "meta": "Checked on the live URL after the deploy."};
 var host = document.createElement('div');
 host.setAttribute('data-upgrade-badge','1');
 host.style.cssText = 'position:fixed;z-index:2147483000;inset-inline-start:12px;bottom:12px;';
@@ -39,12 +39,21 @@ var style = document.createElement('style'); style.textContent = css;
 var btn = document.createElement('button');
 btn.className='pill'; btn.type='button';
 btn.setAttribute('aria-haspopup','dialog');
-btn.innerHTML = '<span class="dot"></span>v2 &middot; '+CFG.tests+' tests &middot; what changed';
+// The test count is measured by CI and served at /api/status. It is never typed here: a hand
+// written number is the first thing to go stale, and this one did (it said 92 + 5 while the
+// suite had grown to 160). Until the status answers, the badge says what changed and no number.
+function badgeLabel(n){ return '<span class="dot"></span>v2 &middot; '+(n?n+' tests &middot; ':'')+'what changed'; }
+btn.innerHTML = badgeLabel(null);
 var wrap = document.createElement('div'); wrap.className='wrap';
 var panel = document.createElement('div'); panel.className='panel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
 var axes = CFG.axes.map(function(a){ return '<div class="axis"><b>'+a.title+'</b><ul>'+a.points.map(function(p){return '<li>'+p+'</li>';}).join('')+'</ul></div>'; }).join('');
 panel.innerHTML = '<button class="close" aria-label="Close">&times;</button><h4>'+CFG.title+'</h4><p class="sub">'+CFG.sub+'</p>'+axes+'<p class="meta">'+CFG.meta+'</p>';
 wrap.appendChild(panel); root.appendChild(style); root.appendChild(btn); root.appendChild(wrap);
+fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+  var d=(j&&j.data)||j||{}; var t=d.ci&&d.ci.tests;
+  if(t&&t.total){ btn.innerHTML=badgeLabel(t.total); panel.setAttribute('data-tests',String(t.total)); }
+}).catch(function(){ /* no number is better than an old one */ });
+
 function open(){ wrap.setAttribute('data-open','1'); panel.querySelector('.close').focus(); }
 function close(){ wrap.removeAttribute('data-open'); btn.focus(); }
 btn.addEventListener('click', open);
