@@ -22,18 +22,31 @@ jobs:
         id: check
         run: |
           set -o pipefail
-          code=$(curl -s -o /tmp/health.json -w '%{http_code}' -m 20 "$BASE/api/health" || echo 000)
+          # On failure curl's -w still writes 000, so never append another one: that is how a
+          # healthy deployment got reported as "health 000000". Empty means "no answer to judge".
+          code=$(curl -s -o /tmp/health.json -w '%{http_code}' -m 20 "$BASE/api/health")
+          curl_status=$?
+          if [ "$curl_status" -ne 0 ] || ! printf '%s' "$code" | grep -Eq '^[0-9][0-9][0-9]$'; then
+            echo "health did not answer: curl exit $curl_status, status code '${code}'"
+            code=""
+          else
+            echo "health answered $code"
+          fi
           errors=$(curl -s -m 20 "$BASE/api/status" \
-            | python3 -c "import sys,json;d=json.load(sys.stdin);print(((d.get('data') or {}).get('live') or {}).get('errors24h') or 0)" 2>/dev/null || echo -1)
-          echo "health answered $code, /api/status reports $errors recorded errors in 24 hours"
-          cat /tmp/health.json || true
+            | python3 -c "import sys,json;d=json.load(sys.stdin);print(((d.get('data') or {}).get('live') or {}).get('errors24h') or 0)" 2>/dev/null)
+          if ! printf '%s' "$errors" | grep -Eq '^[0-9]+$'; then
+            echo "/api/status could not be read, so the error budget is not judged this run"
+            errors=""
+          else
+            echo "/api/status reports $errors recorded errors in 24 hours"
+          fi
+          cat /tmp/health.json 2>/dev/null || true
+          bad=""
+          if [ -n "$code" ] && [ "$code" != "200" ]; then bad=1; fi
+          if [ -n "$errors" ] && [ "$errors" -gt "$ERROR_BUDGET" ]; then bad=1; fi
+          if [ -n "$bad" ]; then echo "bad=1" >> "$GITHUB_OUTPUT"; else echo "bad=" >> "$GITHUB_OUTPUT"; fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "errors=$errors" >> "$GITHUB_OUTPUT"
-          if [ "$code" != "200" ] || [ "$errors" -gt "$ERROR_BUDGET" ]; then
-            echo "bad=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "bad=" >> "$GITHUB_OUTPUT"
-          fi
       - name: Raise it as an issue, and fail the run so it notifies
         if: steps.check.outputs.bad == '1'
         env:
@@ -42,12 +55,14 @@ jobs:
           ERRORS: ${{ steps.check.outputs.errors }}
         run: |
           set -o pipefail
+          health="${CODE:-no answer}"
+          errors="${ERRORS:-unknown}"
           gh issue create \
             --repo "${{ github.repository }}" \
-            --title "Deployment alert: health $CODE, errors in 24h $ERRORS" \
-            --body "The scheduled watch found the production deployment outside its budget at $(date -u +%Y-%m-%dT%H:%M:%SZ). Health answered $CODE and /api/status reported $ERRORS recorded errors in the last 24 hours, against a budget of $ERROR_BUDGET.
+            --title "Deployment alert: health $health, errors in 24h $errors" \
+            --body "The scheduled watch found the production deployment outside its budget at $(date -u +%Y-%m-%dT%H:%M:%SZ). Health answered $health and /api/status reported $errors recorded errors in the last 24 hours, against a budget of $ERROR_BUDGET.
 
           Health: $BASE/api/health
           Status: $BASE/api/status
-                    Runbook: docs/RUNBOOK.md, section 9." | tee /tmp/issue.txt
+          Runbook: docs/RUNBOOK.md, section 9." | tee /tmp/issue.txt
           exit 1
