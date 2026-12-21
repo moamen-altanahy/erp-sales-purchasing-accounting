@@ -44,6 +44,10 @@ code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
   </div>
   <div class="demo"><b>Try it yourself.</b> A guided demo runs inside this deployment at <a href="/demo">/demo</a>: it calls the real API and shows you the raw answers, and it only ever writes a demo row, never a business record.</div>
   <div id="sections"></div>
+  <section id="limits-section">
+    <h2>Limits of this deployment <span class="n">said out loud</span></h2>
+    <div id="limits"></div>
+  </section>
   <p class="muted">Sections marked Pending say why. A pending item is never counted as done, and its badge stays off the portfolio site.</p>
 </main>
 <script>
@@ -51,7 +55,10 @@ function el(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=nu
 function lnk(href,text){var n=document.createElement('a'); n.href=href; n.textContent=text; n.rel='noopener'; return n;}
 function section(n,title,value,why,evidence,ok){
   var s=el('section', ok?'':'pending');
-  var h=el('h2',null,title); h.appendChild(el('span','n',n+' / 9')); s.appendChild(h);
+  var h=el('h2',null,title);
+  var right=el('span','n',n+' / 9');
+  if(!ok){ var pb=el('span','badge pending','Pending'); pb.style.marginLeft='8px'; right.appendChild(pb); }
+  h.appendChild(right); s.appendChild(h);
   s.appendChild(el('p','val',value));
   if(why) s.appendChild(el('p','why',why));
   var ev=el('p','ev'); ev.appendChild(document.createTextNode('Evidence: '));
@@ -130,6 +137,20 @@ Promise.all([fetch('/api/status').then(function(r){return r.json();}), fetch('/a
       'a 53-second recording and a written case study',
       'recorded from this deployment · the case study at docs/CASE-STUDY.md covers the problem, the solution, the hard parts and the result',
       {href:'/media/erp-demo.mp4',text:'watch the recording'}, vid.status==='verified'));
+  // Honest limits: the things this deployment does not do, said on the page rather than left
+  // for a reader to discover. Each line is a property of the free tier, not a defect to hide.
+  var lim=document.getElementById('limits');
+  if(lim){
+    lim.innerHTML='';
+    var items=[
+      'Cache: in-process memory on the serverless host, so a cached report is cached per instance. Redis is used by the Docker Compose stack, not here.',
+      'No background workers: document numbers, posting and the journal are written inside the request that asks for them.',
+      'The database is a free instance that suspends when idle; the first query after a pause can take a few hundred milliseconds, which the health line above measures.',
+      'One deployment per push, capped by the host\u2019s daily deployment allowance; a push that arrives after the cap waits for the next day.',
+      'Staging is a second deployment of the same code on its own database, refreshed by pushing the staging branch.'
+    ];
+    items.forEach(function(t){ var p=el('p','why',t); lim.appendChild(p); });
+  }
 }).catch(function(){
   document.getElementById('overall').className='badge bad';
   document.getElementById('overall').textContent='status endpoint did not answer';
