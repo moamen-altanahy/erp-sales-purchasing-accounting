@@ -20,6 +20,22 @@ export function PermissionGuard({
 }) {
 
     const { can } = useAuth();
-    if (!can(permission)) return null;
+    if (!can(permission)) {
+        // A refusal has to say so. Returning nothing left the page blank, which reads as a broken
+        // app rather than as a boundary doing its job - the same reason a loading state exists.
+        return (
+            <div className="card" role="alert" dir="rtl" lang="ar">
+                <h2 className="text-lg font-semibold text-slate-800">لا تملك صلاحية لهذه الصفحة</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                    هذا الحساب لا يحمل صلاحية <code className="rounded bg-slate-100 px-1">{permission}</code>.
+                    الطلب نفسه مرفوض من الخادم أيضاً بالرمز 403، وليس هنا فقط.
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                    This account does not hold {permission}. The server refuses the same request with 403;
+                    hiding the link is a courtesy, not the boundary.
+                </p>
+            </div>
+        );
+    }
     return <>{children}</>;
 }
