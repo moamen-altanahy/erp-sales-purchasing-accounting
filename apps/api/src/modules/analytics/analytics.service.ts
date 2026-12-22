@@ -570,7 +570,10 @@ export class AnalyticsService implements OnModuleInit {
   private async qualityDataset(companyId: string): Promise<QualityDataset> {
     const [customers, products, invoices, lines, payments, entries, movements, returns] = await Promise.all([
       this.ds.query(`SELECT id, code, name, phone, email, credit_limit, created_at FROM analytics.v_customers WHERE company_id = $1`, [companyId]),
-      this.ds.query(`SELECT id, sku, name, category, price, cost, stock_qty, reorder_level, is_active FROM analytics.v_products WHERE company_id = $1`, [companyId]),
+      // Raw products, not the analytics view: the view normalises an empty category to "غير مصنف" so
+      // the dashboards never show a blank slice, and that normalisation would hide exactly the defect
+      // the quality check exists to find. Quality reads what is stored, not what is presented.
+      this.ds.query(`SELECT id, sku, name, category, price, cost, stock_qty, reorder_level, is_active FROM products WHERE company_id = $1`, [companyId]),
       this.ds.query(`SELECT id, number, customer_id, date, due_date, status, subtotal, discount, tax_total, total, paid_amount, returned_amount FROM analytics.v_invoices WHERE company_id = $1`, [companyId]),
       this.ds.query(`SELECT invoice_id, line_id, product_id, quantity, unit_price, unit_cost, discount_amount, allocated_discount, tax_amount, line_total, returned_qty FROM analytics.v_invoice_lines_all WHERE company_id = $1`, [companyId]),
       this.ds.query(`SELECT id, invoice_id, customer_id, date, amount, is_cancelled FROM analytics.v_payments WHERE company_id = $1`, [companyId]),

@@ -188,7 +188,10 @@ describeIf('analytics layer (integration)', () => {
         });
         expect(xls.status).toBe(200);
         expect(xls.headers['content-type']).toContain('ms-excel');
-        expect(xls.body.toString('utf8')).toContain('Spreadsheet');
+        const workbook = xls.body.toString('utf8');
+        expect(workbook).toContain('<?xml');
+        expect(workbook).toContain('urn:schemas-microsoft-com:office:spreadsheet');
+        expect(workbook).toContain('<Worksheet ss:Name="RFM">');
     });
 
     it('returns a demand forecast with a baseline, a leakage check and a stockout probability', async () => {
