@@ -77,6 +77,12 @@ split.
 - An eighteen-month, documented test history (weekly seasonality, monthly season, trend, four
   deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
   test data and says so.
+- Measured on branch `feat/analytics-layer` (CI run
+  [50953387123](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50953387123)):
+  106 Jest tests and 117 e2e assertions green, 223 recorded in total, line coverage 80.99% (77.14%
+  before the branch), load test p95 23.0 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
+  The p95 is the health route, not the analytics routes; analytics latency has not been measured on
+  its own yet.
 
 ## 3. What the system does
 
