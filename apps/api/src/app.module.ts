@@ -25,6 +25,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ReturnsModule } from './modules/returns/returns.module';
 import { DemoModule } from './modules/demo/demo.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
      imports: [
@@ -56,6 +57,7 @@ import { DemoModule } from './modules/demo/demo.module';
     PurchasesModule,
     ReturnsModule,
     DemoModule,
+    AnalyticsModule,
      ],
      providers: [
 

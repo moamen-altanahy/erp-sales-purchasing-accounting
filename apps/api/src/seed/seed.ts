@@ -1,6 +1,7 @@
 import { INestApplicationContext, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { seedEdgeCases } from './edge-cases';
+import { seedAnalyticsHistory } from './analytics-history';
 import { DataSource, EntityManager } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Company } from '../modules/companies/company.entity';
@@ -45,6 +46,7 @@ export async function runSeed(app: INestApplicationContext) {
   }
   await seedOpeningInvoices(app, ds, logger);
   await seedEdgeCases(app, ds, logger);
+  await seedAnalyticsHistory(app, ds, logger);
   await logSeedCounts(ds, logger);
   logger.log('Login: admin@erp.local / Admin@123');
 }
