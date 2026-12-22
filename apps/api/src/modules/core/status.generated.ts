@@ -4,40 +4,40 @@
  */
 export const STATUS = {
     "generated": true,
-    "generatedAt": "2026-12-21T14:37:50.439Z",
-    "commit": "4905d46b1772e623528b5180fba2482ce6161e8a",
-    "branch": "main",
-    "runId": "50824014533",
-    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50824014533",
+    "generatedAt": "2026-12-22T09:47:20.759Z",
+    "commit": "54a9443e9969d1dcdc4932ef34ddaee61a099153",
+    "branch": "staging",
+    "runId": "51025828214",
+    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51025828214",
     "tests": {
-        "unit": 25,
-        "integration": 30,
-        "e2e": 105,
-        "total": 160,
-        "passed": 160,
+        "unit": 68,
+        "integration": 40,
+        "e2e": 117,
+        "total": 225,
+        "passed": 225,
         "failed": 0
     },
     "coverage": {
-        "statements": 73.4,
-        "branches": 43.51,
-        "functions": 68.65,
-        "lines": 77.14
+        "statements": 78.75,
+        "branches": 53.97,
+        "functions": 78.13,
+        "lines": 81
     },
     "load": {
-        "p95Ms": 25.4,
+        "p95Ms": 24.3,
         "requests": 300,
         "errors": 0
     },
     "drill": {
         "ok": true,
-        "dumpBytes": 164877,
+        "dumpBytes": 176437,
         "tablesCompared": 10,
         "tablesMatched": 10
     },
     "staging": {
         "url": "https://erp-staging-xi.vercel.app",
         "healthUrl": "https://erp-staging-xi.vercel.app/api/health",
-        "checkedAt": "2026-12-21T14:37:50.439Z"
+        "checkedAt": "2026-12-22T09:47:20.760Z"
     },
     "security": {
         "proven": true,
@@ -50,16 +50,25 @@ export const STATUS = {
         ]
     },
     "evidence": {
-        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50824014533",
-        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50824014533",
-        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50824014533",
+        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51025828214",
+        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51025828214",
+        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51025828214",
         "security": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/common/middleware/request-context.middleware.ts",
-        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50824014533",
+        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51025828214",
         "monitoring": "https://erp-accounting-two.vercel.app/api/health",
         "docs": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
         "seed": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/seed/edge-cases.ts"
     },
     "whatsNew": [
+        "طبقة تحليل بيانات للقراءة فقط فوق نفس قاعدة البيانات: مبيعات ومشتريات وربحية ومخزون وتحصيل، بدون أي تأثير على سرعة الترحيل.",
+        "تقرير جودة بيانات بـ٣٠ فحصاً: تكرار ونقص وقيم شاذة وتواريخ غير منطقية وفواتير لا تطابق بنودها وقيود غير متوازنة، مع درجة ومستوى خطورة لكل مشكلة.",
+        "إصلاحات مقترحة تحتاج موافقة مستخدم مخوّل، ولا تلمس أي مستند مرحّل: بيانات أساسية فقط، وكل اعتماد مسجّل في سجل النشاط بالقيمة قبل وبعد.",
+        "تصنيف ABC للإيراد والربح وحركة المخزون، وتقسيم RFM للعملاء بإجراء مقترح لكل شريحة، وهامش حقيقي بعد الخصم والمرتجع.",
+        "أولويات تحصيل مرتّبة بالمبلغ والعمر، وتوقّع تحصيل أسبوعي مبني على سلوك سداد كل عميل.",
+        "توقّع طلب لكل صنف وستوك أوت باحتمال، ونموذج احتمال تأخر السداد، وكل نموذج مقارن بخط أساس ومقاس على بيانات لم يرها.",
+        "كشف شذوذ في المبيعات والأسعار والكميات والتحصيلات، مع الرقم الذي أطلق التنبيه وسببه.",
+        "تصدير كل تقرير إلى CSV يفتح عربياً في Excel أو إلى ملف Excel مباشرة.",
+        "بيئة مراجعة مستقلة بقاعدة بيانات منفصلة، للتجربة قبل النشر.",
         "فحص صحة عام يقيس قاعدة البيانات والكاش مع كل طلب.",
         "حد أقصى للطلبات لكل عنوان، وحد أضيق على تسجيل الدخول.",
         "سجلات منظمة بصيغة JSON مع معرّف لكل طلب وزمن استجابته.",
