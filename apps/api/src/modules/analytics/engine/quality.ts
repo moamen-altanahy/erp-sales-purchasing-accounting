@@ -240,7 +240,12 @@ export function runQualityChecks(ds: QualityDataset): QualityIssue[] {
     const key = `${e.sourceType}:${e.sourceId}`;
     entriesBySource.set(key, (entriesBySource.get(key) || 0) + 1);
   }
-  const noEntry = posted.filter((i) => !entriesBySource.get(`invoice:${i.id}`));
+  // The invoice service posts its sales entry with sourceType "sales_invoice" (and a separate
+  // "invoice_cogs" entry). Looking only for "invoice" reported every posted invoice as entry-less
+  // on a live deployment - a false accusation on a client-facing page. Both names are accepted.
+  const ENTRY_SOURCES = ['sales_invoice', 'invoice'];
+  const hasEntry = (invoiceId: string) => ENTRY_SOURCES.some((source) => entriesBySource.get(`${source}:${invoiceId}`));
+  const noEntry = posted.filter((i) => !hasEntry(i.id));
   out.push(issue('invoice_posted_without_entry', 'high', 'فاتورة مرحّلة بلا قيد', 'الفاتورة موجودة في الأستاذ العام؟ لا. أي رقم مبيعات بلا قيد لا يمكن مطابقته مع الميزان.', noEntry.map((i) => ({ id: i.id, label: `${i.number} · ${round(i.total)}` }))));
 
   // ---- payments ----------------------------------------------------------------------------

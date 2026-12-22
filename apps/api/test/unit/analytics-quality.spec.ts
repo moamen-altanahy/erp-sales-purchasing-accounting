@@ -84,6 +84,21 @@ describe('data quality engine', () => {
     expect(issue!.records[0].id).toBe('i1');
   });
 
+  it('accepts the sales_invoice entry the invoice service really writes', () => {
+    const ds = dataset();
+    ds.entries[0].sourceType = 'sales_invoice';
+    ds.entries[1].sourceType = 'sales_invoice';
+    expect(find(ds, 'invoice_posted_without_entry')).toBeUndefined();
+  });
+
+  it('still flags an invoice that only has a COGS entry, which is not the sales entry', () => {
+    const ds = dataset();
+    ds.entries[0].sourceType = 'invoice_cogs';
+    const issue = find(ds, 'invoice_posted_without_entry');
+    expect(issue).toBeTruthy();
+    expect(issue!.records[0].id).toBe('i1');
+  });
+
   it('detects a posted invoice with no journal entry', () => {
     const ds = dataset();
     ds.entries = ds.entries.filter((e) => e.sourceId !== 'i1');
