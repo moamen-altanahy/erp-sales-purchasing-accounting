@@ -352,6 +352,102 @@ export function marginBy(lines: SaleLineFact[], dimension: 'product' | 'customer
 }
 
 // ---------------------------------------------------------------------------------------------
+// Purchases and stock movement
+// ---------------------------------------------------------------------------------------------
+export interface PurchaseFact { id: string; number: string; supplierId: string; supplierName: string; date: string; total: number; net: number; tax: number }
+export interface PurchaseLineFact { purchaseId: string; date: string; supplierId: string; supplierName: string; productId: string; sku: string; productName: string; category: string; quantity: number; net: number }
+
+export interface PurchasesReport {
+  empty: boolean;
+  reason: string | null;
+  totals: { purchases: number; net: number; tax: number; invoices: number; suppliers: number; items: number; averageInvoice: number };
+  series: { key: string; purchases: number; invoices: number }[];
+  bySupplier: { supplierId: string; name: string; purchases: number; invoices: number; sharePct: number }[];
+  byCategory: { category: string; purchases: number; quantity: number; sharePct: number }[];
+  topItems: { productId: string; name: string; sku: string; quantity: number; purchases: number }[];
+  note: string;
+}
+
+/**
+ * Purchases for a period, in the same shape the sales side uses, so the two dashboards read alike.
+ * A period with no posted purchase invoices returns empty:true with the reason instead of zeros that
+ * look like a business that buys nothing.
+ */
+export function purchasesReport(input: { invoices: PurchaseFact[]; lines: PurchaseLineFact[]; bucket: (day: string) => string; from: string; to: string }): PurchasesReport {
+  const { invoices, lines } = input;
+  const total = round(sumBy(invoices, (i) => i.net), 2);
+  const byKey = new Map<string, { purchases: number; invoices: Set<string> }>();
+  for (const inv of invoices) {
+    const key = input.bucket(inv.date);
+    const row = byKey.get(key) || { purchases: 0, invoices: new Set<string>() };
+    row.purchases = round(row.purchases + inv.net, 2);
+    row.invoices.add(inv.id);
+    byKey.set(key, row);
+  }
+  const supplierMap = new Map<string, { name: string; purchases: number; invoices: Set<string> }>();
+  for (const inv of invoices) {
+    const row = supplierMap.get(inv.supplierId) || { name: inv.supplierName, purchases: 0, invoices: new Set<string>() };
+    row.purchases = round(row.purchases + inv.net, 2);
+    row.invoices.add(inv.id);
+    supplierMap.set(inv.supplierId, row);
+  }
+  const categoryMap = new Map<string, { purchases: number; quantity: number }>();
+  for (const line of lines) {
+    const row = categoryMap.get(line.category) || { purchases: 0, quantity: 0 };
+    row.purchases = round(row.purchases + line.net, 2);
+    row.quantity = round(row.quantity + line.quantity, 3);
+    categoryMap.set(line.category, row);
+  }
+  const itemMap = new Map<string, { name: string; sku: string; quantity: number; purchases: number }>();
+  for (const line of lines) {
+    const row = itemMap.get(line.productId) || { name: line.productName, sku: line.sku, quantity: 0, purchases: 0 };
+    row.quantity = round(row.quantity + line.quantity, 3);
+    row.purchases = round(row.purchases + line.net, 2);
+    itemMap.set(line.productId, row);
+  }
+  const empty = invoices.length === 0;
+  return {
+    empty,
+    reason: empty ? `لا توجد فواتير شراء مرحّلة بين ${input.from} و${input.to}: لا شيء لعرضه، ولم يُختلق رقم` : null,
+    totals: {
+      purchases: total,
+      net: total,
+      tax: round(sumBy(invoices, (i) => i.tax), 2),
+      invoices: invoices.length,
+      suppliers: supplierMap.size,
+      items: itemMap.size,
+      averageInvoice: invoices.length ? round(total / invoices.length, 2) : 0,
+    },
+    series: [...byKey.entries()].map(([key, row]) => ({ key, purchases: row.purchases, invoices: row.invoices.size })).sort((a, b) => a.key.localeCompare(b.key)),
+    bySupplier: [...supplierMap.entries()]
+      .map(([supplierId, row]) => ({ supplierId, name: row.name, purchases: row.purchases, invoices: row.invoices.size, sharePct: total > 0 ? round((row.purchases / total) * 100, 2) : 0 }))
+      .sort((a, b) => b.purchases - a.purchases),
+    byCategory: [...categoryMap.entries()]
+      .map(([category, row]) => ({ category, purchases: row.purchases, quantity: row.quantity, sharePct: total > 0 ? round((row.purchases / total) * 100, 2) : 0 }))
+      .sort((a, b) => b.purchases - a.purchases),
+    topItems: [...itemMap.entries()].map(([productId, row]) => ({ productId, ...row })).sort((a, b) => b.purchases - a.purchases).slice(0, 25),
+    note: 'المشتريات هنا قيمة فواتير الشراء المرحّلة بدون ضريبة، مسندة إلى المورد والتصنيف والصنف من بنود الفاتورة.',
+  };
+}
+
+export interface MovementPoint { key: string; inbound: number; outbound: number; net: number }
+
+/** Weekly stock movement: what came in, what went out, and the net, from the movement rows only. */
+export function stockMovementSeries(movements: { date: string; quantity: number }[], bucket: (day: string) => string): MovementPoint[] {
+  const map = new Map<string, { inbound: number; outbound: number }>();
+  for (const m of movements) {
+    const key = bucket(m.date);
+    const row = map.get(key) || { inbound: 0, outbound: 0 };
+    if (m.quantity >= 0) row.inbound = round(row.inbound + m.quantity, 3);
+    else row.outbound = round(row.outbound + Math.abs(m.quantity), 3);
+    map.set(key, row);
+  }
+  return [...map.entries()]
+    .map(([key, row]) => ({ key, inbound: row.inbound, outbound: row.outbound, net: round(row.inbound - row.outbound, 3) }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+// ---------------------------------------------------------------------------------------------
 // Anomalies
 // ---------------------------------------------------------------------------------------------
 export type AnomalyKind = 'sales_day' | 'price' | 'quantity' | 'collection';

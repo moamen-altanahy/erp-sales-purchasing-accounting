@@ -56,15 +56,31 @@ security tests exist to prove it: a record from another company is refused, an a
 what, which record, ip and request id, the audit log cannot be written or edited through the API, and
 a normal user cannot read it.
 
+## The analytics layer
+
+A read-only layer sits on the same database and reads the same rows the invoices and journal entries
+write: data cleaning and quality (30 checks, severities, a score, and approved fixes limited to master
+data with every decision in the audit log), dashboards for sales, purchases, profitability, inventory
+and collections, ABC classification by revenue, profit and stock movement, RFM segmentation, true
+margin after discount and returns, late-payment analysis with collection priorities, and weekly
+forecasts for item demand, sales and cash flow, each measured against a baseline on a time-ordered
+split.
+
+It opens at [/analytics](/analytics) with the public demo account, next to the rest of the app. Two
+properties make it safe to show: the models never create a journal entry, move stock or change an
+invoice status, and a quality fix can never touch a posted document.
+
 ## Numbers, measured
 
 | Measure | Number | Where it came from |
 | --- | --- | --- |
-| Tests | 129 (37 unit, 92 end-to-end), 0 failed | jest results and the e2e log, run 50377004512 |
-| Coverage | 59.5% lines, 56.86% statements, 41.23% functions, 32.26% branches | the coverage summary of the same run |
-| Response time | p95 33.5 ms over 300 requests at concurrency 15, 0 errors | the load test in that run |
-| Backup | dump 157,270 bytes, 10 tables compared, 10 matched | the restore drill in that run |
+| Tests | 226 (109 unit and integration, 117 end-to-end), 0 failed | jest results and the e2e log of the last green run; the live figure is on [/status](/status) |
+| Coverage | 81.02% lines | the coverage summary of the same run; every figure is on [/status](/status) |
+| Response time | p95 23.0 ms over 300 requests at concurrency 15, 0 errors | the load test of the first run carrying the analytics layer |
+| Backup | dump 176,412 bytes, 10 tables compared, 10 matched | the restore drill of the same run |
 | Security | 4 named tests, listed on the status page | `security.titles` in the generated file |
+| Data quality | 97/100 over 324 records, one real finding: SKU-EDGE-LOSS priced 40 against a cost of 75 | the analytics quality report of the same deployment |
+| Late payment | insufficient data: 21 resolved invoices against a 30 minimum, reported as such instead of a model | the analytics collections report |
 
 Coverage is reported as measured, not rounded up: the branches figure is low because the DTO and
 entity classes are mostly declarative and the concurrency paths are covered end to end rather than
@@ -72,9 +88,8 @@ line by line.
 
 ## What is deliberately not there
 
-No staging deployment: the branch builds, but it has no database of its own, and a "staging" URL that
-points at production data would be a lie (recorded as `staging: pending` in `apps/web/public/axes.json`).
-No third-party error tracker: errors go to `/api/errors` in the same database. No managed backups on
+Staging is a real second deployment on its own database, and its health check names the commit it was
+built from, so a reader can tell the two apart. No third-party error tracker: errors go to `/api/errors` in the same database. No managed backups on
 the free host: the restore drill plus a scheduled `pg_dump` is the story, and it is written down in
 `docs/RUNBOOK.md` rather than implied.
 
@@ -130,22 +145,35 @@ Node 22 ده بيرمي `ERR_HTTP_HEADERS_SENT`، وبيرميه جوه event ha
 بتثبت ده: سجل شركة تانية بيترفض، وسطر الـaudit بيحمل مين وإيه وأنهي سجل وip وrequest id، وسجل النشاط مش
 بيتكتب أو بيتعدّل من الـAPI، ومستخدم عادي مش قادر يقراه.
 
+## طبقة تحليل البيانات
+
+طبقة قراءة فقط فوق نفس قاعدة البيانات، تقرأ نفس الصفوف التي تكتبها الفواتير والقيود: تنظيف وجودة
+بيانات (٣٠ فحصاً، ودرجات خطورة، ودرجة، وإصلاحات معتمدة محدودة بالبيانات الأساسية وكل قرار في سجل
+النشاط)، وداشبوردات مبيعات ومشتريات وربحية ومخزون وتحصيل، وتصنيف ABC بالإيراد والربح وحركة المخزون،
+وتقسيم RFM للعملاء، وهامش حقيقي بعد الخصم والمرتجع، وتحليل تأخر السداد وأولويات التحصيل، وتوقّعات
+أسبوعية لطلب الأصناف والمبيعات والتدفق النقدي، وكل نموذج مقارن بخط أساس ومقاس على بيانات لم يرها.
+
+تفتح على [/analytics](/analytics) بحساب العرض العام، بجانب باقي النظام. وخاصيتان تجعلان عرضها آمناً:
+النماذج لا تُنشئ قيداً ولا تحرّك مخزوناً ولا تغيّر حالة فاتورة، وإصلاح جودة البيانات لا يلمس مستنداً مرحّلاً.
+
 ## الأرقام، مقاسة
 
 | المقياس | الرقم | مصدره |
 | --- | --- | --- |
-| الاختبارات | 129 (37 unit و92 end-to-end)، صفر فاشل | نتائج jest وسجل الـe2e، تشغيل 50377004512 |
-| التغطية | 59.5% سطور، 56.86% statements، 41.23% دوال، 32.26% branches | ملخص التغطية لنفس التشغيل |
-| زمن الاستجابة | p95 = 33.5 مللي ثانية على 300 طلب بتزامن 15، صفر أخطاء | اختبار الضغط في نفس التشغيل |
-| النسخ الاحتياطي | dump بحجم 157,270 بايت، 10 جداول اتقارنت و10 اتطابقوا | اختبار الاستعادة في نفس التشغيل |
+| الاختبارات | 226 (109 وحدة وتكامل، 117 شامل)، صفر فاشل | نتائج jest وسجل الـe2e في آخر تشغيل ناجح؛ الرقم الحيّ على [/status](/status) |
+| التغطية | 81.02% سطور | ملخص التغطية لنفس التشغيل، وكل رقم على [/status](/status) |
+| زمن الاستجابة | p95 = 23.0 مللي ثانية على 300 طلب بتزامن 15، صفر أخطاء | اختبار الضغط في أول تشغيل يحمل طبقة التحليل |
+| النسخ الاحتياطي | dump بحجم 176,412 بايت، 10 جداول اتقارنت و10 اتطابقوا | اختبار الاستعادة في نفس التشغيل |
 | الأمان | 4 اختبارات بأسمائها، معروضة على صفحة الحالة | `security.titles` في الملف المولّد |
+| جودة البيانات | 97/100 على 324 سجلاً، ومشكلة حقيقية واحدة: SKU-EDGE-LOSS بسعر 40 مقابل تكلفة 75 | تقرير جودة البيانات في نفس النشر |
+| تأخر السداد | بيانات غير كافية: 21 فاتورة محسومة مقابل حد أدنى 30، ويُقال ذلك بدل تقديم نموذج | تقرير التحصيل في نفس النشر |
 
 التغطية معروضة زي ما اتقاست مش مقرّبة لفوق: نسبة الـbranches قليلة لأن الـDTOs والـentities أغلبها
 تعريفات، ومسارات التزامن متغطية end-to-end مش سطر بسطر.
 
 ## اللي مش موجود بالقصد
 
-مفيش بيئة staging: الفرع بيتبني، لكن مفيش قاعدة بيانات خاصة بيه، ورابط "staging" بيشاور على بيانات
-الإنتاج هيبقى كدبة (متسجل `staging: pending` في `apps/web/public/axes.json`). مفيش خدمة تتبع أخطاء
+بيئة staging نشر تاني حقيقي على قاعدة بيانات منفصلة، وفحص الصحة فيها بيقول الـcommit اللي اتبنت منه،
+فالقارئ يقدر يفرّق بينهم. مفيش خدمة تتبع أخطاء
 خارجية: الأخطاء بتروح `/api/errors` في نفس قاعدة البيانات. ومفيش نسخ احتياطي مُدار على الاستضافة
 المجانية: الحكاية هي اختبار الاستعادة مع `pg_dump` مجدول، ومكتوبة في `docs/RUNBOOK.md` مش مفهومة ضمنًا.

@@ -7,7 +7,7 @@ import { ANALYTICS_VIEWS_SQL } from './analytics.views';
 import {
   SaleLineFact, ReturnFact, PaymentFact, InvoiceFact, ProductFact, CustomerFact,
   Totals, abcByProduct, abc, AbcBasis, aging, collectionPriorities, compareTotals, detectAnomalies,
-  marginBy, rfm, totals,
+  marginBy, rfm, totals, purchasesReport, stockMovementSeries, PurchaseFact, PurchaseLineFact,
 } from './engine/segments';
 import {
   QualityDataset, QualityIssue, QualitySummary, QualityCustomer, QualityProduct, QualityInvoice,
@@ -281,6 +281,50 @@ export class AnalyticsService implements OnModuleInit {
   }
 
   // -------------------------------------------------------------------------------------------
+  // 1b. Purchases: the buying side of the same business
+  // -------------------------------------------------------------------------------------------
+  async purchases(companyId: string, query: { from?: string; to?: string; grain?: 'day' | 'week' | 'month' } = {}) {
+    const started = Date.now();
+    const range = this.range(query);
+    const grain = query.grain === 'day' || query.grain === 'month' ? query.grain : 'week';
+    const bucket = (day: string) => (grain === 'day' ? day : grain === 'month' ? day.slice(0, 7) : isoWeekStart(day));
+    return this.cached(`analytics:${companyId}:purchases:${range.from}:${range.to}:${grain}`, 120, async () => {
+      const [invoices, lines] = await Promise.all([
+        this.ds.query(
+          `SELECT id, number, supplier_id, supplier_name, date, total::float AS total, tax_total::float AS tax_total,
+                  (total - tax_total)::float AS net
+           FROM analytics.v_purchases
+           WHERE company_id = $1 AND date >= $2 AND date <= $3 AND status IN ('posted','partially_paid','paid')
+           ORDER BY date`,
+          [companyId, range.from, range.to],
+        ),
+        this.ds.query(
+          `SELECT purchase_id, date, supplier_id, supplier_name, product_id, sku, product_name, category,
+                  quantity::float AS quantity, net::float AS net
+           FROM analytics.v_purchase_lines
+           WHERE company_id = $1 AND date >= $2 AND date <= $3`,
+          [companyId, range.from, range.to],
+        ),
+      ]);
+      const report = purchasesReport({
+        invoices: invoices.map((r: any): PurchaseFact => ({
+          id: r.id, number: r.number, supplierId: r.supplier_id, supplierName: r.supplier_name || 'مورد محذوف',
+          date: dayKey(r.date), total: Number(r.total), net: Number(r.net), tax: Number(r.tax_total),
+        })),
+        lines: lines.map((r: any): PurchaseLineFact => ({
+          purchaseId: r.purchase_id, date: dayKey(r.date), supplierId: r.supplier_id, supplierName: r.supplier_name || '',
+          productId: r.product_id, sku: r.sku || '', productName: r.product_name || 'صنف محذوف',
+          category: r.category || 'غير مصنف', quantity: Number(r.quantity), net: Number(r.net),
+        })),
+        bucket,
+        from: range.from,
+        to: range.to,
+      });
+      return { meta: { companyId, from: range.from, to: range.to, grain, ms: Date.now() - started }, ...report };
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
   // 2. Inventory health: slow movers, dead stock, near-stockout
   // -------------------------------------------------------------------------------------------
   async inventory(companyId: string, query: { from?: string; to?: string; slowDays?: number; leadTimeDays?: number } = {}) {
@@ -289,7 +333,11 @@ export class AnalyticsService implements OnModuleInit {
     const slowDays = Math.min(Math.max(Number(query.slowDays) || 60, 7), 365);
     const leadTimeDays = Math.min(Math.max(Number(query.leadTimeDays) || 14, 1), 180);
     return this.cached(`analytics:${companyId}:inventory:${range.from}:${range.to}:${slowDays}:${leadTimeDays}`, 180, async () => {
-      const [products, lines] = await Promise.all([this.loadProducts(companyId), this.loadSalesLines(companyId, range)]);
+      const [products, lines, movements] = await Promise.all([
+        this.loadProducts(companyId),
+        this.loadSalesLines(companyId, range),
+        this.ds.query(`SELECT date, quantity::float AS quantity FROM analytics.v_stock_movements WHERE company_id = $1 AND date >= $2 AND date <= $3`, [companyId, range.from, range.to]),
+      ]);
       const lastSale = new Map<string, string>();
       const qty90 = new Map<string, number>();
       const from90 = addDays(range.to, -90);
@@ -318,8 +366,14 @@ export class AnalyticsService implements OnModuleInit {
       const dead = rows.filter((r) => r.daysSinceSale === null && r.stock > 0);
       const near = rows.filter((r) => r.daysOfCover !== null && r.daysOfCover <= leadTimeDays).sort((a, b) => (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0));
       const lowStock = rows.filter((r) => r.stock <= r.reorderLevel);
+      const movementSeries = stockMovementSeries(
+        movements.map((m: any) => ({ date: dayKey(m.date), quantity: Number(m.quantity) })),
+        isoWeekStart,
+      );
       return {
         meta: { companyId, from: range.from, to: range.to, slowDays, leadTimeDays, ms: Date.now() - started },
+        movements: movementSeries,
+        movementsNote: 'الحركات الداخلة والخارجة أسبوعياً من حركات المخزون المسجلة (رصيد افتتاحي، بيع، شراء، مرتجع، تسوية). القيمة المالية للرصيد الحالي محسوبة بالتكلفة.',
         summary: {
           items: rows.length,
           stockValue,
@@ -445,7 +499,16 @@ export class AnalyticsService implements OnModuleInit {
         summary: {
           open: age.totalOpen, overdue: age.overdue, overdueCount: age.overdueCount,
           openCount: age.open.length, dso,
-          averageDaysToPay: allDays.length ? round(mean(allDays), 1) : null,
+          // A zero here would read as "this company collects on the day it invoices", which is the
+          // opposite of what an overdue list says. Fewer than three completed payments is not an
+          // average, so the figure is null and the screen says why.
+          averageDaysToPay: allDays.length >= 3 ? round(mean(allDays), 1) : null,
+          paymentSamples: allDays.length,
+          averageDaysToPayNote: allDays.length >= 3
+            ? `محسوب على ${allDays.length} فاتورة سُددت بالكامل (تاريخ آخر دفعة ناقص تاريخ الفاتورة)`
+            : allDays.length === 0
+              ? 'غير متاح: لا توجد فواتير سُددت بالكامل بعد، فلا توجد عينات لقياس متوسط أيام السداد'
+              : `غير متاح: ${allDays.length} فاتورة مسددة فقط، وهي أقل من أن تعطي متوسطاً ذا معنى (الحد ٣)`,
           collectedLast90: round(sumBy(payments.filter((p) => !p.isCancelled && daysBetween(p.date, asOf) <= 90), (p) => p.amount), 2),
         },
         aging: age.buckets,
@@ -516,6 +579,34 @@ export class AnalyticsService implements OnModuleInit {
         meta: { companyId, from, to, horizon, grain, ms: Date.now() - started },
         items,
         note: 'كل نموذج يُقارن بخط أساس على بيانات لم يرها (تقسيم زمني). النطاق مشتق من تشتت أخطاء النموذج، وليس ضماناً.',
+      };
+    });
+  }
+
+  /** Sales forecast for the next periods: the same engine as demand, applied to revenue per week. */
+  async salesForecast(companyId: string, query: { horizon?: number; grain?: 'week' | 'month' } = {}) {
+    const started = Date.now();
+    const horizon = Math.min(Math.max(Number(query.horizon) || 4, 1), 12);
+    const to = isoDay(new Date());
+    const from = addDays(to, -7 * 78);
+    return this.cached(`analytics:${companyId}:sales-forecast:${horizon}:${to}`, 300, async () => {
+      const rows = await this.ds.query(
+        `SELECT day, net::float AS net FROM analytics.v_daily_sales WHERE company_id = $1 AND day >= $2 AND day <= $3 ORDER BY day`,
+        [companyId, from, to],
+      );
+      const series: Point[] = weeklySeries(rows.map((r: any) => ({ date: dayKey(r.day), quantity: Number(r.net) })), from, to);
+      const forecast = demandForecast(series, { horizon, grain: 'week', season: 4 });
+      const historyTotal = round(sum(series.map((p) => p.value)), 2);
+      return {
+        meta: { companyId, from, to, horizon, grain: 'week', ms: Date.now() - started },
+        historyTotal,
+        weeks: series.length,
+        forecast,
+        empty: series.length < 8 || historyTotal <= 0,
+        reason: series.length < 8 || historyTotal <= 0
+          ? `لا يوجد تاريخ كافٍ لتوقّع مبيعات: ${series.length} أسبوعاً بقيمة ${historyTotal} في آخر ٧٨ أسبوعاً`
+          : null,
+        note: 'توقّع إحصائي لصافي المبيعات الأسبوعية. يُقاس على أسابيع لم يرها النموذج ويُقارن بخط أساس، والنطاق من تشتت أخطائه. لا يغيّر قيداً ولا مخزوناً.',
       };
     });
   }
@@ -606,10 +697,34 @@ export class AnalyticsService implements OnModuleInit {
       const ds = await this.qualityDataset(companyId);
       const issues = runQualityChecks(ds);
       const summary = summariseQuality(issues, ds);
+      // A rejection is a decision a person made, so it lives in the audit log, not in a cache: the
+      // latest rejection per proposal is read back here, and it stops offering the same fix again
+      // until the value underneath changes.
+      const rejections = await this.ds.query(
+        `SELECT meta->>'proposalId' AS proposal_id, meta->>'before' AS before_value, user_name, created_at, meta->>'reason' AS reason
+         FROM activity_logs
+         WHERE company_id = $1 AND action = 'analytics.fix.reject' AND meta ? 'proposalId'
+         ORDER BY created_at DESC`,
+        [companyId],
+      );
+      const latestRejection = new Map<string, any>();
+      for (const row of rejections) if (!latestRejection.has(row.proposal_id)) latestRejection.set(row.proposal_id, row);
       return {
         meta: { companyId, checkedAt: new Date().toISOString(), ms: Date.now() - started },
         summary,
-        issues: issues.map((i) => ({ ...i, proposalId: this.proposalId(i) })),
+        issues: issues.map((i) => {
+          const proposalId = this.proposalId(i);
+          const rejection = proposalId ? latestRejection.get(proposalId) : null;
+          const sameValue = rejection ? String(rejection.before_value ?? '') === String(i.fix?.before ?? '') : false;
+          return {
+            ...i,
+            proposalId,
+            rejected: sameValue,
+            rejectedBy: sameValue ? rejection.user_name : null,
+            rejectedAt: sameValue ? rejection.created_at : null,
+            rejectReason: sameValue ? rejection.reason : null,
+          };
+        }),
         policy: {
           autoFixAllowed: ['customer.name', 'customer.creditLimit', 'product.category', 'product.reorderLevel'],
           neverAutoFixed: ['invoices', 'invoice_items', 'payments', 'journal_entries', 'journal_lines', 'inventory_movements', 'sales_returns'],
@@ -667,6 +782,34 @@ export class AnalyticsService implements OnModuleInit {
     await this.invalidate(companyId);
     const after = await this.quality(companyId);
     return { applied, refused, appliedCount: applied.length, refusedCount: refused.length, summaryBefore: report.summary, summaryAfter: after.summary };
+  }
+
+  /**
+   * Records a refusal. Nothing is changed in the data; the decision is written to the activity log so
+   * the same proposal is not offered again while the value underneath is unchanged, and so the next
+   * reader can see who decided and why.
+   */
+  async rejectFixes(user: User, ids: string[], reason: string) {
+    if (!Array.isArray(ids) || !ids.length) throw new BadRequestException('أرسل مقترحاً واحداً على الأقل');
+    if (ids.length > 50) throw new BadRequestException('٥٠ مقترحاً كحد أقصى في الطلب الواحد');
+    const report = await this.quality(user.companyId);
+    const byId = new Map<string, QualityIssue>();
+    for (const issue of report.issues) if (issue.proposalId) byId.set(issue.proposalId, issue);
+    const rejected: { id: string; label: string }[] = [];
+    const refused: { id: string; reason: string }[] = [];
+    for (const id of ids) {
+      const issue = byId.get(id);
+      if (!issue || !issue.fix) {
+        refused.push({ id, reason: 'المقترح غير موجود أو لم يعد صالحاً' });
+        continue;
+      }
+      await this.core.log(null, user, 'analytics.fix.reject', issue.fix.entity, issue.fix.recordId,
+        `رفض إصلاح جودة بيانات: ${issue.fix.recordLabel} · ${issue.fix.entity}.${issue.fix.field}`,
+        { proposalId: id, issueType: issue.type, field: `${issue.fix.entity}.${issue.fix.field}`, before: issue.fix.before, after: issue.fix.after, reason: reason || 'بدون سبب مكتوب' });
+      rejected.push({ id, label: issue.fix.recordLabel });
+    }
+    await this.invalidate(user.companyId);
+    return { rejected, refused, rejectedCount: rejected.length, refusedCount: refused.length };
   }
 
   private async invalidate(companyId: string) {

@@ -66,11 +66,45 @@ export interface QualityIssue {
   recordsTruncated: boolean;
   fixable: boolean;
   fix?: QualityFix;
+  /** why nothing can be approved automatically, said in the report rather than left to the reader */
+  noAutoFixReason: string | null;
   /** Financial rows are reviewed by a person in the accounting screens; the system never rewrites them. */
   reviewOnly: boolean;
 }
 
 const MAX_RECORDS = 25;
+
+/**
+ * Why a finding has no approve button. A quality screen that offers "fix" on a pricing decision or a
+ * posted journal entry would be inviting exactly the mistake the layer exists to prevent, so the
+ * reason is shown next to the finding instead of being left implicit.
+ */
+const NO_AUTO_FIX_REASON: Record<string, string> = {
+  product_below_cost: 'تسعير صنف تحت التكلفة قرار تجاري: تغيير السعر أو التكلفة يغيّر هامش كل فاتورة قادمة، فلا يوجد إصلاح آمن تلقائي',
+  product_price_not_positive: 'سعر الصنف يحدده المستخدم؛ لا يصح أن يخترع النظام سعراً',
+  product_cost_missing: 'التكلفة تأتي من فاتورة الشراء أو من قرار المستخدم، ولا تُقدَّر تلقائياً',
+  product_duplicate_sku: 'دمج صنفين يحوّل حركات مخزون وفواتير بينهما: يحتاج قراراً ومراجعة بشرية',
+  product_duplicate_name: 'تمييز صنفين متشابهين قرار للمستخدم، وليس تعديلاً آلياً للاسم',
+  customer_duplicate_phone: 'الرقم نفسه على عميلين: لا يمكن معرفة الرقم الصحيح لأحدهما آلياً',
+  customer_missing_phone: 'لا يصح اختلاق رقم هاتف',
+  customer_missing_email: 'لا يصح اختلاق بريد إلكتروني',
+  invoice_total_mismatch: 'مستند مالي مرحّل: لا يُعدَّل تلقائياً',
+  invoice_posted_without_entry: 'قيد محاسبي ناقص: يُعالج بقيد يدوي يراجعه محاسب',
+  invoice_date_in_future: 'تاريخ مستند مالي مرحّل: يحتاج مراجعة بشرية',
+  invoice_due_before_date: 'تاريخ استحقاق على مستند مرحّل: يحتاج مراجعة بشرية',
+  payment_exceeds_invoice: 'حركة نقدية مسجلة: لا تُعدَّل تلقائياً',
+  payment_before_invoice: 'حركة نقدية مسجلة: لا تُعدَّل تلقائياً',
+  entry_unbalanced: 'قيد غير متوازن: يحتاج قيد تصحيح من محاسب',
+  entry_header_mismatch: 'رأس قيد لا يطابق سطوره: يحتاج مراجعة محاسب',
+  entry_without_two_lines: 'قيد بأقل من سطرين: يحتاج مراجعة محاسب',
+  entry_date_in_future: 'قيد بتاريخ مستقبلي: يحتاج مراجعة محاسب',
+  stock_negative_balance: 'حركة مخزون سالبة: تُصحح بجرد أو حركة تسوية يعتمدها المستخدم',
+  returned_more_than_sold: 'مرتجع أكبر من المبيع: يحتاج مراجعة المستندات',
+  invoice_line_orphan_product: 'بند لصنف غير موجود: يحتاج مراجعة',
+  invoice_orphan_customer: 'فاتورة بلا عميل: يحتاج مراجعة',
+  line_price_outlier: 'سعر بند شاذ: قد يكون خصماً حقيقياً، والقرار للمستخدم',
+  line_quantity_outlier: 'كمية بند شاذة: قد تكون طلباً حقيقياً، والقرار للمستخدم',
+};
 const norm = (s?: string) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const cents = (n: number) => Math.round((Number(n) + Number.EPSILON) * 100);
 
@@ -91,6 +125,7 @@ function issue(
     recordsTruncated: refs.length > MAX_RECORDS,
     fixable: fixes.length > 0,
     fix: first,
+    noAutoFixReason: fixes.length > 0 ? null : NO_AUTO_FIX_REASON[type] || 'مراجعة بشرية: لا يوجد إصلاح آمن يمكن تنفيذه تلقائياً',
     reviewOnly: fixes.length === 0 ? reviewOnly : false,
   };
 }

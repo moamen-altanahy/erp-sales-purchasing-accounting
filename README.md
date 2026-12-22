@@ -70,6 +70,10 @@ ABC / RFM / true margin / anomaly detection, and interpretable models (demand, s
 expected collections, late-payment probability) each measured against a baseline on a time-ordered
 split.
 
+- The screen is at `/analytics` (it opens with the public demo account, `admin@erp.local` /
+  `Admin@123` on the seeded demo), and it has its own tab for purchases and inventory, a sales
+  forecast beside the demand and cash-flow forecasts, and an approve/reject control on every proposed
+  data fix.
 - Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
   at `GET /api/analytics/catalog`.
 - Nothing in this layer writes to an invoice, a journal entry or stock. Reads are gated by

@@ -70,6 +70,9 @@ export default function Analytics() {
     const rfm = useQuery({ queryKey: ['an-rfm', from, to], queryFn: () => api.get('/analytics/rfm', { params }), enabled: tab === 'segments' });
     const margin = useQuery({ queryKey: ['an-margin', from, to], queryFn: () => api.get('/analytics/margin', { params: { ...params, dimension: 'product' } }), enabled: tab === 'segments' });
     const collections = useQuery({ queryKey: ['an-collections'], queryFn: () => api.get('/analytics/collections', { params: { weeks: 8 } }), enabled: tab === 'collections' && finance });
+    const purchases = useQuery({ queryKey: ['an-purchases', from, to, grain], queryFn: () => api.get('/analytics/purchases', { params: { from, to, grain } }), enabled: tab === 'supply' });
+    const stock = useQuery({ queryKey: ['an-inventory', from, to], queryFn: () => api.get('/analytics/inventory', { params: { from, to } }), enabled: tab === 'supply' });
+    const salesForecast = useQuery({ queryKey: ['an-sales-forecast'], queryFn: () => api.get('/analytics/forecast/sales', { params: { horizon: 4 } }), enabled: tab === 'forecast' });
     const demand = useQuery({ queryKey: ['an-demand'], queryFn: () => api.get('/analytics/forecast/demand', { params: { horizon: 4, limit: 4 } }), enabled: tab === 'forecast' });
     const cashflow = useQuery({ queryKey: ['an-cashflow'], queryFn: () => api.get('/analytics/forecast/cashflow', { params: { weeks: 8 } }), enabled: tab === 'forecast' && finance });
 
@@ -101,17 +104,32 @@ export default function Analytics() {
         }
     };
 
+    const rejectFix = async (id: string, label: string) => {
+        if (!window.confirm(`رفض إصلاح «${label}»؟ لن يتغير أي شيء في البيانات، وسيُسجَّل قرارك في سجل النشاط.`)) return;
+        setApplying(true);
+        try {
+            const result = await api.post('/analytics/quality/reject', { proposalIds: [id], reason: 'رفض من شاشة جودة البيانات' });
+            toast.success(`سُجّل الرفض (${result.rejectedCount}) ولن يُعرض الإصلاح مرة أخرى ما لم تتغير القيمة`);
+            await quality.refetch();
+        } catch (error: any) {
+            toast.error(error.message || 'تعذر تسجيل الرفض');
+        } finally {
+            setApplying(false);
+        }
+    };
+
     const tabs: [string, string][] = [
         ['overview', 'نظرة عامة'],
         ['quality', 'جودة البيانات'],
         ['segments', 'الأصناف والعملاء'],
+        ['supply', 'المشتريات والمخزون'],
         ['collections', 'التحصيل'],
         ['forecast', 'التوقعات'],
     ];
 
     const o = overview.data;
     const q = quality.data;
-    const fixable = (q?.issues || []).filter((i: any) => i.fixable);
+    const fixable = (q?.issues || []).filter((i: any) => i.fixable && !i.rejected);
 
     return (
         <>
@@ -284,17 +302,38 @@ export default function Analytics() {
                                                 </div>
                                             </div>
                                             {issue.fixable && finance ? (
-                                                <button className="btn-secondary" disabled={applying} onClick={() => applyFixes([issue.proposalId])}>
-                                                    اعتمد الإصلاح
-                                                </button>
+                                                <div className="flex gap-2">
+                                                    <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => applyFixes([issue.proposalId])}>
+                                                        اعتمد الإصلاح
+                                                    </button>
+                                                    <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => rejectFix(issue.proposalId, issue.fix?.recordLabel || issue.title)}>
+                                                        رفض
+                                                    </button>
+                                                </div>
                                             ) : (
                                                 <span className="text-xs text-slate-400">مراجعة بشرية: لا يُعدَّل تلقائياً</span>
                                             )}
                                         </div>
                                         {issue.fixable && (
                                             <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">
-                                                المقترح: {issue.fix?.field} — من «{String(issue.fix?.before ?? '')}» إلى «{String(issue.fix?.after ?? '')}». {issue.fix?.why}
+                                                <div>
+                                                    <span className="font-medium">القيمة الحالية:</span> «{String(issue.fix?.before ?? '')}»
+                                                    <span className="mx-2">←</span>
+                                                    <span className="font-medium">المقترحة:</span> «{String(issue.fix?.after ?? '')}»
+                                                    <span className="mx-2">·</span>
+                                                    الحقل: {issue.fix?.field}
+                                                </div>
+                                                <div className="mt-1">لماذا: {issue.fix?.why}</div>
+                                                {issue.rejected && (
+                                                    <div className="mt-1 text-red-700">
+                                                        رُفض هذا الإصلاح بواسطة {issue.rejectedBy || 'مستخدم'} في {String(issue.rejectedAt || '').slice(0, 10)}
+                                                        {issue.rejectReason ? ` — السبب: ${issue.rejectReason}` : ''}
+                                                    </div>
+                                                )}
                                             </div>
+                                        )}
+                                        {!issue.fixable && issue.noAutoFixReason && (
+                                            <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">لماذا لا يوجد اعتماد تلقائي: {issue.noAutoFixReason}</div>
                                         )}
                                     </div>
                                 ))}
@@ -385,6 +424,135 @@ export default function Analytics() {
                 </>
             )}
 
+            {tab === 'supply' && (
+                <>
+                    {purchases.isLoading && <Loading />}
+                    {purchases.isError && <ErrorBox error={purchases.error} onRetry={() => purchases.refetch()} />}
+                    {purchases.data && purchases.data.empty && (
+                        <div className="card mb-5 border-amber-200 bg-amber-50 text-sm text-amber-900">{purchases.data.reason}</div>
+                    )}
+                    {purchases.data && !purchases.data.empty && (
+                        <>
+                            <div className="mb-5 grid gap-4 md:grid-cols-4">
+                                <Kpi label="المشتريات (بدون ضريبة)" value={money(purchases.data.totals.purchases)} />
+                                <Kpi label="فواتير الشراء" value={number(purchases.data.totals.invoices, 0)} />
+                                <Kpi label="الموردون" value={number(purchases.data.totals.suppliers, 0)} />
+                                <Kpi label="متوسط فاتورة الشراء" value={money(purchases.data.totals.averageInvoice)} />
+                            </div>
+                            <div className="card mb-5">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <div className="font-bold">اتجاه المشتريات</div>
+                                    <button className="btn-secondary" onClick={() => download('purchases', 'xls')}>تصدير Excel</button>
+                                </div>
+                                <div className="h-64" dir="ltr">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={purchases.data.series}>
+                                            <CartesianGrid strokeDasharray="3 3" />
+                                            <XAxis dataKey="key" tick={{ fontSize: 11 }} />
+                                            <YAxis tick={{ fontSize: 11 }} />
+                                            <Tooltip formatter={(value: any) => money(Number(value))} />
+                                            <Bar dataKey="purchases" name="المشتريات" fill="#0ea5e9" />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                            <div className="mb-5 grid gap-4 lg:grid-cols-2">
+                                <div className="card">
+                                    <div className="mb-3 font-bold">المشتريات حسب المورد</div>
+                                    <DataTable
+                                        rows={(purchases.data.bySupplier || []).map((r: any, i: number) => ({ ...r, id: r.supplierId || String(i) }))}
+                                        columns={[
+                                            { key: 'name', title: 'المورد' },
+                                            { key: 'purchases', title: 'المشتريات', render: (r: any) => money(r.purchases) },
+                                            { key: 'sharePct', title: 'النسبة', render: (r: any) => pct(r.sharePct) },
+                                        ]}
+                                    />
+                                </div>
+                                <div className="card">
+                                    <div className="mb-3 font-bold">المشتريات حسب التصنيف</div>
+                                    <DataTable
+                                        rows={(purchases.data.byCategory || []).map((r: any, i: number) => ({ ...r, id: r.category || String(i) }))}
+                                        columns={[
+                                            { key: 'category', title: 'التصنيف' },
+                                            { key: 'purchases', title: 'المشتريات', render: (r: any) => money(r.purchases) },
+                                            { key: 'quantity', title: 'الكمية', render: (r: any) => number(r.quantity, 0) },
+                                        ]}
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {stock.isLoading && <Loading />}
+                    {stock.isError && <ErrorBox error={stock.error} onRetry={() => stock.refetch()} />}
+                    {stock.data && (
+                        <>
+                            <div className="mb-5 grid gap-4 md:grid-cols-4">
+                                <Kpi label="قيمة المخزون بالتكلفة" value={money(stock.data.summary.stockValue)} hint={`${number(stock.data.summary.items, 0)} صنفاً`} />
+                                <Kpi label="أصناف راكدة" value={number(stock.data.summary.slowMoving, 0)} hint={`قيمتها ${money(stock.data.summary.slowValue)}`} />
+                                <Kpi label="قرب النفاد" value={number(stock.data.summary.nearStockout, 0)} hint="أيام التغطية أقل من مدة التوريد" />
+                                <Kpi label="نفد رصيدها" value={number(stock.data.summary.outOfStock, 0)} />
+                            </div>
+                            <div className="card mb-5">
+                                <div className="mb-3 font-bold">حركة المخزون أسبوعياً</div>
+                                {(stock.data.movements || []).length === 0 ? (
+                                    <div className="p-10 text-center text-sm text-slate-500">لا حركات مخزون في هذه الفترة</div>
+                                ) : (
+                                    <div className="h-64" dir="ltr">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={stock.data.movements}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis dataKey="key" tick={{ fontSize: 11 }} />
+                                                <YAxis tick={{ fontSize: 11 }} />
+                                                <Tooltip />
+                                                <Legend />
+                                                <Bar dataKey="inbound" name="داخل" fill="#22c55e" />
+                                                <Bar dataKey="outbound" name="خارج" fill="#ef4444" />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                )}
+                                <div className="mt-2 text-xs text-slate-500">{stock.data.movementsNote}</div>
+                            </div>
+                            <div className="mb-5 grid gap-4 lg:grid-cols-2">
+                                <div className="card">
+                                    <div className="mb-3 font-bold">أصناف راكدة (بلا بيع خلال {number(stock.data.meta.slowDays, 0)} يوماً)</div>
+                                    {(stock.data.slowMoving || []).length === 0 ? (
+                                        <div className="p-10 text-center text-sm text-slate-500">لا أصناف راكدة في هذه الفترة</div>
+                                    ) : (
+                                        <DataTable
+                                            rows={(stock.data.slowMoving || []).slice(0, 12).map((r: any) => ({ ...r, id: r.productId }))}
+                                            columns={[
+                                                { key: 'name', title: 'الصنف' },
+                                                { key: 'stock', title: 'الرصيد', render: (r: any) => number(r.stock, 0) },
+                                                { key: 'value', title: 'القيمة', render: (r: any) => money(r.value) },
+                                                { key: 'daysSinceSale', title: 'أيام بلا بيع' },
+                                            ]}
+                                        />
+                                    )}
+                                </div>
+                                <div className="card">
+                                    <div className="mb-3 font-bold">قرب النفاد</div>
+                                    {(stock.data.nearStockout || []).length === 0 ? (
+                                        <div className="p-10 text-center text-sm text-slate-500">لا أصناف قريبة من النفاد</div>
+                                    ) : (
+                                        <DataTable
+                                            rows={(stock.data.nearStockout || []).slice(0, 12).map((r: any) => ({ ...r, id: r.productId }))}
+                                            columns={[
+                                                { key: 'name', title: 'الصنف' },
+                                                { key: 'stock', title: 'الرصيد', render: (r: any) => number(r.stock, 0) },
+                                                { key: 'dailyRate', title: 'معدل البيع اليومي', render: (r: any) => number(r.dailyRate, 2) },
+                                                { key: 'daysOfCover', title: 'أيام التغطية', render: (r: any) => (r.daysOfCover === null ? 'غير متاح' : number(r.daysOfCover, 1)) },
+                                            ]}
+                                        />
+                                    )}
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </>
+            )}
+
             {tab === 'collections' && !finance && (
                 <div className="card p-10 text-center text-sm text-slate-500">تحتاج صلاحية التقارير المالية لعرض التحصيل</div>
             )}
@@ -398,7 +566,11 @@ export default function Analytics() {
                             <div className="mb-5 grid gap-4 md:grid-cols-4">
                                 <Kpi label="إجمالي المستحق" value={money(collections.data.summary.open)} />
                                 <Kpi label="المتأخر" value={money(collections.data.summary.overdue)} hint={`${number(collections.data.summary.overdueCount, 0)} فاتورة`} />
-                                <Kpi label="متوسط أيام السداد" value={collections.data.summary.averageDaysToPay === null ? '-' : number(collections.data.summary.averageDaysToPay, 1)} />
+                                <Kpi
+                                    label="متوسط أيام السداد"
+                                    value={collections.data.summary.averageDaysToPay === null ? 'غير متاح' : number(collections.data.summary.averageDaysToPay, 1)}
+                                    hint={collections.data.summary.averageDaysToPayNote}
+                                />
                                 <Kpi label="DSO تقريبي" value={collections.data.summary.dso === null ? '-' : number(collections.data.summary.dso, 1)} hint="نافذة ٩٠ يوماً" />
                             </div>
 
@@ -479,6 +651,68 @@ export default function Analytics() {
 
             {tab === 'forecast' && (
                 <>
+                    {salesForecast.isLoading && <Loading />}
+                    {salesForecast.isError && <ErrorBox error={salesForecast.error} onRetry={() => salesForecast.refetch()} />}
+                    {salesForecast.data && salesForecast.data.empty && (
+                        <div className="card mb-5 border-amber-200 bg-amber-50 text-sm text-amber-900">{salesForecast.data.reason}</div>
+                    )}
+                    {salesForecast.data && !salesForecast.data.empty && (
+                        <div className="card mb-5">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="font-bold">توقّع المبيعات الأسبوعية</div>
+                                <div className="text-xs text-slate-500">
+                                    النموذج: {salesForecast.data.forecast.modelLabel} · تاريخ {number(salesForecast.data.weeks, 0)} أسبوعاً
+                                    {salesForecast.data.forecast.improvementPct !== null ? ` · تحسّن عن خط الأساس ${pct(salesForecast.data.forecast.improvementPct)}` : ''}
+                                </div>
+                            </div>
+                            <div className="h-64" dir="ltr">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <LineChart data={[
+                                        ...salesForecast.data.forecast.history.slice(-12).map((h: any) => ({ label: h.date, actual: h.value })),
+                                        ...salesForecast.data.forecast.forecast.map((f: any) => ({ label: f.label, forecast: f.value, low: f.low, high: f.high })),
+                                    ]}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                                        <YAxis tick={{ fontSize: 11 }} />
+                                        <Tooltip formatter={(value: any) => money(Number(value))} />
+                                        <Legend />
+                                        <Line type="monotone" dataKey="actual" name="فعلي" stroke="#94a3b8" />
+                                        <Line type="monotone" dataKey="forecast" name="متوقع" stroke="#2563eb" />
+                                        <Line type="monotone" dataKey="low" name="الحد الأدنى" stroke="#cbd5e1" dot={false} />
+                                        <Line type="monotone" dataKey="high" name="الحد الأعلى" stroke="#cbd5e1" dot={false} />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="mt-2 overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr className="text-slate-500">
+                                            <th className="p-1 text-right">النموذج</th>
+                                            <th className="p-1">MAE</th>
+                                            <th className="p-1">RMSE</th>
+                                            <th className="p-1">أساس؟</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(salesForecast.data.forecast.backtest.scores || []).map((row: any) => (
+                                            <tr key={row.name} className={row.name === salesForecast.data.forecast.model ? 'bg-blue-50' : ''}>
+                                                <td className="p-1">{row.label}</td>
+                                                <td className="p-1 text-center">{number(row.mae, 2)}</td>
+                                                <td className="p-1 text-center">{number(row.rmse, 2)}</td>
+                                                <td className="p-1 text-center">{row.baseline ? 'نعم' : 'لا'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="mt-2 space-y-1 text-xs text-slate-500">
+                                <div>تحقق التسرب: {salesForecast.data.forecast.backtest.leakageChecked ? 'كل طية تدرّبت قبل نافذة اختبارها' : 'غير متحقق'}</div>
+                                {(salesForecast.data.forecast.drivers || []).map((d: string) => <div key={d}>• {d}</div>)}
+                                <div>{salesForecast.data.note}</div>
+                            </div>
+                        </div>
+                    )}
+
                     {demand.isLoading && <Loading />}
                     {demand.isError && <ErrorBox error={demand.error} onRetry={() => demand.refetch()} />}
                     {demand.data && (

@@ -208,6 +208,98 @@ describeIf('analytics layer (integration)', () => {
         expect(typeof first.stockout.probability).toBe('number');
     });
 
+    it('answers the purchases dashboard, and says the period is empty when it is', async () => {
+        const res = await get('/api/analytics/purchases?from=2000-01-01&to=2100-01-01', salesToken);
+        expect(res.status).toBe(200);
+        expect(typeof res.body.data.totals.purchases).toBe('number');
+        expect(Array.isArray(res.body.data.bySupplier)).toBe(true);
+        expect(res.body.data.meta.companyId).toBe(nileCompanyId);
+        const empty = await get('/api/analytics/purchases?from=2099-01-01&to=2099-01-31', salesToken);
+        expect(empty.status).toBe(200);
+        expect(empty.body.data.empty).toBe(true);
+        expect(empty.body.data.reason).toContain('2099-01-01');
+        expect(empty.body.data.totals.purchases).toBe(0);
+    });
+
+    it('keeps purchases inside the company, and refuses a user without a reporting permission', async () => {
+        const nile = await get('/api/analytics/purchases?from=2000-01-01&to=2100-01-01', salesToken);
+        const alex = await get('/api/analytics/purchases?from=2000-01-01&to=2100-01-01', alexToken);
+        expect(nile.body.data.meta.companyId).toBe(nileCompanyId);
+        expect(alex.body.data.meta.companyId).toBe(alexCompanyId);
+        const [nileRow] = await ds.query(
+            `SELECT COALESCE(SUM(total - tax_total), 0)::float AS net FROM purchase_invoices WHERE company_id = $1 AND status IN ('posted','partially_paid','paid')`,
+            [nileCompanyId],
+        );
+        expect(Math.round(nile.body.data.totals.purchases * 100)).toBe(Math.round(Number(nileRow.net) * 100));
+        expect((await get('/api/analytics/purchases', visitorToken)).status).toBe(403);
+    });
+
+    it('forecasts sales with a baseline and a leakage check, or says why it cannot', async () => {
+        const res = await get('/api/analytics/forecast/sales?horizon=3', salesToken);
+        expect(res.status).toBe(200);
+        if (res.body.data.empty) {
+            expect(res.body.data.reason).toContain('لا يوجد تاريخ');
+        } else {
+            expect(res.body.data.forecast.backtest.leakageChecked).toBe(true);
+            expect(res.body.data.forecast.backtest.scores.length).toBeGreaterThanOrEqual(3);
+            expect(res.body.data.forecast.forecast.length).toBe(3);
+            expect(res.body.data.note).toContain('لا يغيّر');
+        }
+    });
+
+    it('records a refusal in the audit log and stops offering the same fix', async () => {
+        const [product] = await ds.query(
+            `INSERT INTO products (company_id, sku, name, category, unit, price, cost, stock_qty, reorder_level, tax_rate)
+             VALUES ($1, 'SKU-DQ-REJ', 'صنف للرفض بلا تصنيف', '', 'قطعة', 100, 60, 0, 5, 14) RETURNING id`,
+            [nileCompanyId],
+        );
+        const report = await get('/api/analytics/quality');
+        const issue = report.body.data.issues.find((i: any) => i.type === 'product_missing_category' && i.records.some((r: any) => r.id === product.id));
+        expect(issue).toBeTruthy();
+        expect(issue.noAutoFixReason).toBeNull();
+        const rejected = await request(http)
+            .post('/api/analytics/quality/reject')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ proposalIds: [issue.proposalId], reason: 'التصنيف يحدده فريق المخزون' });
+        expect(rejected.status).toBe(201);
+        expect(rejected.body.data.rejectedCount).toBe(1);
+        const after = await get('/api/analytics/quality');
+        const same = after.body.data.issues.find((i: any) => i.proposalId === issue.proposalId);
+        expect(same.rejected).toBe(true);
+        expect(same.rejectReason).toContain('فريق المخزون');
+        const audit = await ds.query(
+            `SELECT action, user_name, meta FROM activity_logs WHERE action = 'analytics.fix.reject' AND meta->>'proposalId' = $1 ORDER BY created_at DESC LIMIT 1`,
+            [issue.proposalId],
+        );
+        expect(audit.length).toBe(1);
+        expect(audit[0].user_name).toBeTruthy();
+        expect(audit[0].meta.before).toBe('');
+        const [row] = await ds.query(`SELECT category FROM products WHERE id = $1`, [product.id]);
+        expect(row.category).toBe('');
+    });
+
+    it('gives a reason instead of a fix for an issue that has no safe automatic repair', async () => {
+        const report = await get('/api/analytics/quality');
+        for (const issue of report.body.data.issues.filter((i: any) => !i.fixable)) {
+            expect(typeof issue.noAutoFixReason).toBe('string');
+            expect(issue.noAutoFixReason.length).toBeGreaterThan(15);
+        }
+    });
+
+    it('reports the payment sample count rather than a misleading zero average', async () => {
+        const res = await get('/api/analytics/collections?weeks=4', token);
+        expect(res.status).toBe(200);
+        const s = res.body.data.summary;
+        expect(typeof s.paymentSamples).toBe('number');
+        if (s.paymentSamples < 3) {
+            expect(s.averageDaysToPay).toBeNull();
+            expect(s.averageDaysToPayNote).toContain('غير متاح');
+        } else {
+            expect(typeof s.averageDaysToPay).toBe('number');
+            expect(s.averageDaysToPayNote).toContain('فاتورة');
+        }
+    });
+
     it('returns collections, anomalies and inventory shapes that a screen can render', async () => {
         const collections = await get('/api/analytics/collections?weeks=4');
         expect(collections.status).toBe(200);
@@ -220,5 +312,7 @@ describeIf('analytics layer (integration)', () => {
         const inventory = await get('/api/analytics/inventory');
         expect(inventory.status).toBe(200);
         expect(typeof inventory.body.data.summary.stockValue).toBe('number');
+        expect(Array.isArray(inventory.body.data.movements)).toBe(true);
+        expect(inventory.body.data.movementsNote.length).toBeGreaterThan(10);
     });
 });
