@@ -37,13 +37,17 @@ const KEY = 'analytics-history-v1';
  * the existing test suite keeps its small, deterministic dataset.
  */
 export async function seedAnalyticsHistory(app: INestApplicationContext, ds: DataSource, logger: Logger) {
-  // On staging the history is on by default, because staging exists to show the models working on a
-  // real series; everywhere else it is opt-in, so a test run and production keep their own data.
-  const explicit = String(process.env.SEED_ANALYTICS_HISTORY || '').toLowerCase();
-  const branch = process.env.VERCEL_GIT_COMMIT_REF || process.env.GIT_BRANCH || '';
-  const onStaging = explicit !== 'false' && branch === 'staging';
-  if (explicit !== 'true' && !onStaging) {
-    logger.log('Analytics history seed skipped (set SEED_ANALYTICS_HISTORY=true to load it)');
+  // Explicit only, and it has to be: eighteen months of history is roughly a thousand invoices and
+  // several hundred payments through the real services, which does not fit in a serverless boot. On
+  // staging it silently did nothing because the function was killed before the first commit, so the
+  // honest way to load it is a one-off run against the database:
+  //
+  //   SEED_ANALYTICS_HISTORY=true DATABASE_URL=... node apps/api/dist/seed/seed.js
+  //
+  // The run is resumable per company: a company that already has invoices older than 45 days is
+  // skipped, so an interrupted run can simply be repeated.
+  if (String(process.env.SEED_ANALYTICS_HISTORY || '').toLowerCase() !== 'true') {
+    logger.log('Analytics history seed skipped (set SEED_ANALYTICS_HISTORY=true and run it as a one-off job)');
     return;
   }
   const done = await ds.query(`SELECT 1 FROM seed_state WHERE key = $1`, [KEY]);
@@ -120,6 +124,7 @@ export async function seedAnalyticsHistory(app: INestApplicationContext, ds: Dat
           const invoice = await invoices.create(user, { customerId: customer.id, date, dueDate, items } as any);
           const posted = await invoices.post(user, invoice.id);
           created++;
+          if (created % 100 === 0) logger.log(`analytics history: ${created} invoices written for ${company.name}`);
           // Payment behaviour: fast payers within a week, normal inside the terms, slow ones well past them.
           const profile = customerProfile(customer.code);
           const roll = rnd();

@@ -75,22 +75,41 @@ export function totals(lines: SaleLineFact[]): Totals {
   };
 }
 
-export interface PeriodComparison { current: Totals; previous: Totals; change: Record<string, number | null> }
+export interface PeriodComparison {
+  current: Totals;
+  previous: Totals;
+  change: Record<string, number | null>;
+  /** false when the previous window is too thin for a percentage to mean anything */
+  comparable: boolean;
+  reason: string | null;
+}
+
+/** Below this many invoices in the previous window, a percentage change is noise, not information. */
+export const MIN_COMPARISON_INVOICES = 3;
 
 export function compareTotals(current: SaleLineFact[], previous: SaleLineFact[]): PeriodComparison {
   const c = totals(current);
   const p = totals(previous);
+  // A previous window holding one invoice turns a real doubling into "+98,668%". The dashboard showed
+  // exactly that on staging: 123,460 against 125. A number like that reads as a broken page, so when
+  // the base is too thin the change is reported as null and the reason is carried instead.
+  const comparable = p.invoiceCount >= MIN_COMPARISON_INVOICES && p.revenue > 0;
+  const ch = (cur: number, prev: number) => (comparable ? pctChange(cur, prev) : null);
   return {
     current: c,
     previous: p,
     change: {
-      revenue: pctChange(c.revenue, p.revenue),
-      profit: pctChange(c.profit, p.profit),
-      marginPct: p.marginPct === null || c.marginPct === null ? null : round(c.marginPct - p.marginPct, 2),
-      invoiceCount: pctChange(c.invoiceCount, p.invoiceCount),
-      customerCount: pctChange(c.customerCount, p.customerCount),
-      quantity: pctChange(c.quantity, p.quantity),
+      revenue: ch(c.revenue, p.revenue),
+      profit: ch(c.profit, p.profit),
+      marginPct: !comparable || p.marginPct === null || c.marginPct === null ? null : round(c.marginPct - p.marginPct, 2),
+      invoiceCount: ch(c.invoiceCount, p.invoiceCount),
+      customerCount: ch(c.customerCount, p.customerCount),
+      quantity: ch(c.quantity, p.quantity),
     },
+    comparable,
+    reason: comparable
+      ? null
+      : `الفترة السابقة تحتوي ${p.invoiceCount} فاتورة بقيمة ${round(p.revenue, 2)} فقط: قاعدة أصغر من أن تعطي نسبة تغير ذات معنى، فلم تُحسب`,
   };
 }
 

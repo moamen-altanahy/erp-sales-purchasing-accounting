@@ -205,6 +205,8 @@ export class AnalyticsService implements OnModuleInit {
         totals: cmp.current,
         previous: cmp.previous,
         change: cmp.change,
+        comparable: cmp.comparable,
+        comparisonNote: cmp.reason,
         series,
         purchases: { total: round(Number(purchaseRows[0]?.total || 0), 2), count: Number(purchaseRows[0]?.count || 0) },
         collections: { collected: collections, collectionRatePct: cmp.current.revenue > 0 ? round((collections / (cmp.current.revenue + cmp.current.tax)) * 100, 1) : null },

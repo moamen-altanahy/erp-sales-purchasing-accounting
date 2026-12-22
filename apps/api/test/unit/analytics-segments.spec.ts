@@ -41,6 +41,22 @@ describe('analytics segments', () => {
     expect(compareTotals([line()], []).change.revenue).toBeNull();
   });
 
+  it('refuses a percentage change when the previous window is too thin to mean anything', () => {
+    const thin = compareTotals(
+      [line({ net: 123460, cost: 60000 })],
+      [line({ net: 125, cost: 60 })],
+    );
+    expect(thin.comparable).toBe(false);
+    expect(thin.change.revenue).toBeNull();
+    expect(thin.reason).toContain('فاتورة');
+    const solid = compareTotals(
+      [line({ invoiceId: 'a', net: 200 }), line({ invoiceId: 'b', net: 200 }), line({ invoiceId: 'c', net: 200 })],
+      [line({ invoiceId: 'd', net: 100 }), line({ invoiceId: 'e', net: 100 }), line({ invoiceId: 'f', net: 100 })],
+    );
+    expect(solid.comparable).toBe(true);
+    expect(solid.change.revenue).toBe(100);
+  });
+
   it('classifies products A/B/C by cumulative value and always covers 100%', () => {
     const lines = [
       ...Array.from({ length: 8 }, (_, i) => line({ productId: `big${i}`, productName: `كبير ${i}`, net: 1000, cost: 600 })),

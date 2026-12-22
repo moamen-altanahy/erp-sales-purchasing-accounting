@@ -154,6 +154,10 @@ async function seedOpeningInvoices(app: INestApplicationContext, ds: DataSource,
     const products = await ds.getRepository(Product).find({ where: { companyId: company.id }, take: 30 });
     for (let n = 0; n < count; n++) {
       const date = new Date(Date.now() - Math.floor(rnd() * 29) * 86400000).toISOString().slice(0, 10);
+      // Real terms, not due-on-the-day: with dueDate = date every invoice is overdue the moment it is
+      // issued, and the collections screen then tells a client that 100% of receivables are late.
+      const terms = rnd() < 0.5 ? 15 : 30;
+      const dueDate = new Date(Date.parse(`${date}T00:00:00Z`) + terms * 86400000).toISOString().slice(0, 10);
       const lines = 1 + Math.floor(rnd() * 3);
       const items = Array.from({ length: lines }, () => ({
         productId: products[Math.floor(rnd() * products.length)].id,
@@ -164,7 +168,7 @@ async function seedOpeningInvoices(app: INestApplicationContext, ds: DataSource,
       const merged = [...new Map(items.map((i) => [i.productId, i])).values()];
       try {
         const inv = await invoices.create(user, {
-          customerId: customers[Math.floor(rnd() * customers.length)].id, date, dueDate: date,
+          customerId: customers[Math.floor(rnd() * customers.length)].id, date, dueDate,
           discount: rnd() < 0.15 ? 20 : 0, items: merged,
         } as any);
         if (rnd() < 0.85) {
