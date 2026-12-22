@@ -64,6 +64,9 @@ export class AnalyticsService implements OnModuleInit {
   // plumbing
   // -------------------------------------------------------------------------------------------
   private async cached<T>(key: string, ttlSeconds: number, fn: () => Promise<T>): Promise<T> {
+    // ANALYTICS_CACHE=off is for tests and for a one-off check after a manual data change: it makes
+    // every call read the database, so a test never sees a response produced before its own fixture.
+    if (String(process.env.ANALYTICS_CACHE || '').toLowerCase() === 'off') return fn();
     try {
       const hit = await this.redis.get(key);
       if (hit) return JSON.parse(hit) as T;
