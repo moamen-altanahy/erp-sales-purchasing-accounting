@@ -13,6 +13,11 @@ import { useAuth } from '../lib/auth';
 
 const COLORS = ['#2563eb', '#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6'];
 
+// A percentage has to be one bidi isolate, or RTL puts the sign on the wrong side of the digits
+// (the same trap format.ts documents for money): 39.91% rendered as %39.91 on the live page.
+const pct = (value: number | null | undefined, digits = 2): string =>
+    value === null || value === undefined || Number.isNaN(Number(value)) ? '-' : `\u2066${Number(value).toFixed(digits)}%\u2069`;
+
 const SEVERITY: Record<string, { label: string; cls: string }> = {
     high: { label: 'عالية', cls: 'bg-red-100 text-red-700' },
     medium: { label: 'متوسطة', cls: 'bg-amber-100 text-amber-700' },
@@ -40,7 +45,7 @@ function Kpi({ label, value, change, hint }: { label: string; value: string; cha
             <div className="mt-2 text-xl font-bold">{value}</div>
             {typeof change === 'number' && (
                 <div className={`mt-1 text-xs ${up ? 'text-green-700' : 'text-red-700'}`}>
-                    {up ? '▲' : '▼'} {number(Math.abs(change))}% عن الفترة السابقة
+                    {up ? '▲' : '▼'} {pct(Math.abs(change))} عن الفترة السابقة
                 </div>
             )}
             {hint && <div className="mt-1 text-xs text-slate-400">{hint}</div>}
@@ -161,7 +166,7 @@ export default function Analytics() {
                             <div className="mb-5 grid gap-4 md:grid-cols-4">
                                 <Kpi label="صافي الإيراد" value={money(o.totals.revenue)} change={o.change.revenue} hint="بعد الخصم والمرتجع، بدون ضريبة" />
                                 <Kpi label="الربح الإجمالي" value={money(o.totals.profit)} change={o.change.profit} />
-                                <Kpi label="نسبة الهامش" value={o.totals.marginPct === null ? '-' : `${number(o.totals.marginPct)}%`} change={o.change.marginPct} />
+                                <Kpi label="نسبة الهامش" value={pct(o.totals.marginPct)} change={o.change.marginPct} />
                                 <Kpi label="عدد الفواتير" value={number(o.totals.invoiceCount, 0)} change={o.change.invoiceCount} />
                                 <Kpi label="متوسط الفاتورة" value={money(o.averages.orderValue)} />
                                 <Kpi label="المستحق على العملاء" value={money(o.receivables.open)} hint={`منه متأخر ${money(o.receivables.overdue)}`} />
@@ -203,7 +208,7 @@ export default function Analytics() {
                                             { key: 'name', title: 'الصنف' },
                                             { key: 'revenue', title: 'الإيراد', render: (r: any) => money(r.revenue) },
                                             { key: 'profit', title: 'الربح', render: (r: any) => money(r.profit) },
-                                            { key: 'marginPct', title: 'الهامش', render: (r: any) => (r.marginPct === null ? '-' : `${number(r.marginPct)}%`) },
+                                            { key: 'marginPct', title: 'الهامش', render: (r: any) => pct(r.marginPct) },
                                         ]}
                                     />
                                 </div>
@@ -234,7 +239,7 @@ export default function Analytics() {
                     {q && (
                         <>
                             <div className="mb-5 grid gap-4 md:grid-cols-4">
-                                <Kpi label="درجة جودة البيانات" value={`${number(q.summary.score, 0)} / 100`} hint={`${number(q.summary.checkedRecords, 0)} سجلاً مفحوصاً`} />
+                                <Kpi label="درجة جودة البيانات" value={`${number(q.summary.score, 0)} من 100`} hint={`${number(q.summary.checkedRecords, 0)} سجلاً مفحوصاً`} />
                                 <Kpi label="مشاكل عالية الخطورة" value={number(q.summary.bySeverity.high, 0)} hint={`${number(q.summary.bySeverityRecords.high, 0)} سجلاً`} />
                                 <Kpi label="مشاكل متوسطة" value={number(q.summary.bySeverity.medium, 0)} hint={`${number(q.summary.bySeverityRecords.medium, 0)} سجلاً`} />
                                 <Kpi label="مشاكل منخفضة" value={number(q.summary.bySeverity.low, 0)} hint={`${number(q.summary.bySeverityRecords.low, 0)} سجلاً`} />
@@ -333,7 +338,7 @@ export default function Analytics() {
                                         { key: 'label', title: 'الصنف' },
                                         { key: 'revenue', title: 'صافي الإيراد', render: (r: any) => money(r.revenue) },
                                         { key: 'profit', title: 'الربح', render: (r: any) => money(r.profit) },
-                                        { key: 'marginPct', title: 'الهامش', render: (r: any) => (r.marginPct === null ? '-' : `${number(r.marginPct)}%`) },
+                                        { key: 'marginPct', title: 'الهامش', render: (r: any) => pct(r.marginPct) },
                                     ]}
                                 />
                             </div>
@@ -454,7 +459,7 @@ export default function Analytics() {
                                                 { key: 'customerName', title: 'العميل' },
                                                 { key: 'dueDate', title: 'الاستحقاق' },
                                                 { key: 'outstanding', title: 'المتبقي', render: (r: any) => money(r.outstanding) },
-                                                { key: 'probability', title: 'احتمال التأخر', render: (r: any) => `${number(r.probability * 100, 0)}%` },
+                                                { key: 'probability', title: 'احتمال التأخر', render: (r: any) => pct(r.probability * 100, 0) },
                                                 { key: 'risk', title: 'الخطورة' },
                                             ]}
                                         />
@@ -481,7 +486,7 @@ export default function Analytics() {
                                         </div>
                                         <div className="text-xs text-slate-500">
                                             النموذج: {item.forecast.modelLabel} · الرصيد {number(item.stock, 0)}
-                                            {item.stockout ? ` · احتمال النفاد خلال ١٤ يوماً ${number(item.stockout.probability * 100, 0)}%` : ''}
+                                            {item.stockout ? ` · احتمال النفاد خلال ١٤ يوماً ${pct(item.stockout.probability * 100, 0)}` : ''}
                                         </div>
                                     </div>
                                     <div className="h-56" dir="ltr">
