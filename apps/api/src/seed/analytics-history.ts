@@ -37,7 +37,12 @@ const KEY = 'analytics-history-v1';
  * the existing test suite keeps its small, deterministic dataset.
  */
 export async function seedAnalyticsHistory(app: INestApplicationContext, ds: DataSource, logger: Logger) {
-  if (String(process.env.SEED_ANALYTICS_HISTORY || '').toLowerCase() !== 'true') {
+  // On staging the history is on by default, because staging exists to show the models working on a
+  // real series; everywhere else it is opt-in, so a test run and production keep their own data.
+  const explicit = String(process.env.SEED_ANALYTICS_HISTORY || '').toLowerCase();
+  const branch = process.env.VERCEL_GIT_COMMIT_REF || process.env.GIT_BRANCH || '';
+  const onStaging = explicit !== 'false' && branch === 'staging';
+  if (explicit !== 'true' && !onStaging) {
     logger.log('Analytics history seed skipped (set SEED_ANALYTICS_HISTORY=true to load it)');
     return;
   }
