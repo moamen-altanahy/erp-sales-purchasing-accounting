@@ -163,6 +163,11 @@ export default function Analytics() {
                     {overview.isError && <ErrorBox error={overview.error} onRetry={() => overview.refetch()} />}
                     {o && (
                         <>
+                            {o.comparable === false && (
+                                <div className="card mb-5 border-amber-200 bg-amber-50 text-sm text-amber-900">
+                                    لا تُعرض نسب تغير لهذه الفترة: {o.comparisonNote}
+                                </div>
+                            )}
                             <div className="mb-5 grid gap-4 md:grid-cols-4">
                                 <Kpi label="صافي الإيراد" value={money(o.totals.revenue)} change={o.change.revenue} hint="بعد الخصم والمرتجع، بدون ضريبة" />
                                 <Kpi label="الربح الإجمالي" value={money(o.totals.profit)} change={o.change.profit} />
