@@ -34,11 +34,28 @@ describe('analytics segments', () => {
     expect(totals([]).marginPct).toBeNull();
   });
 
-  it('compares two periods and reports a null change when the previous period was empty', () => {
-    const cmp = compareTotals([line()], [line({ net: 100, cost: 60 })]);
-    expect(cmp.change.revenue).toBe(100);
-    expect(cmp.change.marginPct).toBe(0);
-    expect(compareTotals([line()], []).change.revenue).toBeNull();
+  it('compares two periods: real arithmetic on a real base, nothing on a thin or empty one', () => {
+    const three = (net: number, prefix: string) =>
+      [1, 2, 3].map((i) => line({ invoiceId: `${prefix}${i}`, net, cost: net / 2 }));
+
+    // A base of one invoice is not a base: the page showed +98,668% from exactly this shape.
+    const thin = compareTotals([line({ net: 123460, cost: 60000 })], [line({ net: 125, cost: 60 })]);
+    expect(thin.comparable).toBe(false);
+    expect(thin.change.revenue).toBeNull();
+    expect(thin.reason.length).toBeGreaterThan(20);
+
+    // Three against three is a real comparison, and the percentage is the arithmetic one.
+    const doubled = compareTotals(three(200, 'c'), three(100, 'p'));
+    expect(doubled.comparable).toBe(true);
+    expect(doubled.change.revenue).toBe(100);
+    const halved = compareTotals(three(150, 'c2'), three(100, 'p2'));
+    expect(halved.change.revenue).toBe(50);
+    expect(halved.change.marginPct).toBe(0);
+
+    // Nothing before is still nothing, not a division by zero.
+    const empty = compareTotals([line()], []);
+    expect(empty.comparable).toBe(false);
+    expect(empty.change.revenue).toBeNull();
   });
 
   it('refuses a percentage change when the previous window is too thin to mean anything', () => {
