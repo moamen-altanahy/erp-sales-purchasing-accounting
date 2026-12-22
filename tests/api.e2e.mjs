@@ -299,12 +299,16 @@ async function main() {
   const demand = await call('GET', '/analytics/forecast/demand?horizon=3', nile.token);
   ok(demand.status === 200 && Array.isArray(demand.data?.items) && demand.data.items.length > 0, 'the demand forecast answers for the top items', demand.status);
   ok(demand.data?.items?.[0]?.forecast?.backtest?.leakageChecked === true, 'the forecast reports that no fold trained on its own test window');
-  ok(demand.data?.items?.[0]?.forecast?.scores?.length >= 3, 'the forecast reports a baseline next to the chosen model');
+  const demandScores = demand.data?.items?.[0]?.forecast?.backtest?.scores || [];
+  ok(demandScores.length >= 3 && demandScores.some((s) => s.baseline) && demandScores.some((s) => s.name === demand.data.items[0].forecast.model), 'the forecast reports a baseline next to the chosen model', demandScores.map((s) => [s.name, s.baseline, s.mae]));
   const catalog = await call('GET', '/analytics/catalog', nile.token);
   ok(catalog.status === 200 && (catalog.data?.metrics || []).length > 15, 'the metric catalogue lists the definition of every metric', catalog.status);
   const csvRes = await fetch(API + '/analytics/export/abc?format=csv', { headers: { authorization: 'Bearer ' + nile.token } });
-  const csvText = await csvRes.text();
-  ok(csvRes.status === 200 && String(csvRes.headers.get('content-type')).includes('text/csv') && csvText.charCodeAt(0) === 0xfeff, 'the CSV export arrives with a BOM so Excel reads Arabic', csvRes.status);
+  // The BOM has to be checked on the bytes: fetch's .text() decodes UTF-8 and drops a leading BOM,
+  // so a text-based check could never see one even when the server sends it.
+  const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+  const csvBom = csvBytes[0] === 0xef && csvBytes[1] === 0xbb && csvBytes[2] === 0xbf;
+  ok(csvRes.status === 200 && String(csvRes.headers.get('content-type')).includes('text/csv') && csvBom, 'the CSV export arrives with a BOM so Excel reads Arabic', [csvRes.status, Array.from(csvBytes.slice(0, 3))]);
 
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   if (fail) { console.log('FAILED:', failures); process.exit(1); }
