@@ -171,5 +171,6 @@ export class ReturnsController {
   imports: [TypeOrmModule.forFeature([SalesReturn, SalesReturnItem, Invoice, InvoiceItem]), AccountingModule, InventoryModule],
   providers: [ReturnsService],
   controllers: [ReturnsController],
+  exports: [ReturnsService],
 })
 export class ReturnsModule {}

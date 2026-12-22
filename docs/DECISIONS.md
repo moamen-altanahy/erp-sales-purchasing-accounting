@@ -1,114 +1,124 @@
-# Decisions
+# Technical decisions — ERP
 
-Each entry is a choice that was made for a reason, with the reason, so the next person does not
-re-litigate it without new evidence. Add to this file when a structural choice changes.
+One entry per decision a reader would question. Format: what was chosen, what was rejected, why, and
+what it costs. The code that carries each decision is named so the reader can check it.
 
-## Stack
+## D-001 — The status numbers are a generated source file, never hand-typed
 
-**NestJS + TypeORM + Postgres, React + Vite.** The domain is transactional and multi-tenant: invoices,
-payments, stock and a double-entry ledger that must reconcile. Nest's module/guard model makes the
-permission boundary explicit, and TypeORM's transactions let one invoice post write its items, its
-stock moves and its journal entry atomically. A dashboard-first stack would have made the ledger an
-afterthought.
+**Chosen.** CI runs the tests, the end-to-end suite, the load test and the restore drill, then
+`scripts/status-report.mjs` writes `apps/api/src/modules/core/status.generated.ts` from their real
+output, and CI commits that file back to `main`.
+**Rejected.** A status page with the numbers in the HTML or in a JSON file edited by hand.
+**Why.** A number a person can type drifts from the truth the first time it is inconvenient, and then
+every other claim on the page is worth less.
+**Cost.** CI needs `contents: write`, and each status commit is one more commit on `main`. The commit
+message carries `[skip ci]` so the workflow does not re-run on itself; the Vercel deployment for that
+commit still happens, which is the point — the deployed copy shows the numbers of the run that
+produced it.
 
-**One deployable, two builds.** The web build is static and the API serves it through rewrites. This
-removes CORS, removes a second origin from the cookie and CSP story, and means one deployment carries
-both halves.
+## D-002 — Money and quantities are `decimal` columns, never floats
 
-## Data
+**Chosen.** `decimal(14,2)` for money, `decimal(14,3)` for quantities, converted at the edge by the
+`numeric` transformer (`src/common/transformers/numeric.transformer.ts`).
+**Rejected.** `float`/`double` columns, or storing cents in integers.
+**Why.** The accountant compares the trial balance to the cent. A float sum of a hundred invoice lines
+does not land on the same figure as the invoice total, and the difference shows up as a mysterious
+one-halat line at month end.
+**Cost.** Rounding has to be deliberate: the invoice total is computed once from the rounded lines,
+and the header discount is spread across the lines before tax, not after.
 
-**`companyId` on every business row, filtered in the service layer.** Row-level security in Postgres
-was considered and rejected: the connection is shared by all tenants in a serverless function, and
-setting a session variable per request is easy to forget on a new query. A service-layer filter is
-visible in code review and is covered by tests that attempt the cross-company read.
+## D-003 — Posting an invoice is one transaction, and the row is locked
 
-**Stock is derived from movements, never stored twice.** A `stockQty` column exists on `Product` as a
-cached figure, but `InventoryMovement` is the source of truth and every change goes through
-`InventoryService.move()`. Two writable copies of the same fact is how inventory systems drift.
+**Chosen.** `POST /api/invoices/:id/post` runs in `DataSource.transaction`: `SELECT … FOR UPDATE` on
+the invoice, stock locked per product (`FOR UPDATE`, or TypeORM `pessimistic_write`), the movement
+rows written, the journal entry written, the document number taken from `doc_sequences`, the activity
+log written — all inside the same transaction.
+**Rejected.** A posting endpoint that writes in several steps and repairs failures later; an
+optimistic version check instead of a lock.
+**Why.** Two requests posting the same invoice, or two invoices racing for the last unit, must produce
+one posting and stock that never goes below zero. A lock is the simplest thing that actually holds.
+**Cost.** Throughput on a single product is serialised for the length of the transaction, and a bug
+that holds the lock too long shows up as latency rather than as a wrong number.
 
-**Money as `decimal(14,2)` with a transformer.** Floats were rejected outright. Rounding happens once,
-at the point of writing, not at display time.
+## D-004 — Multi-tenancy is a `company_id` filter in the API, not Postgres row-level security
 
-## Audit and security
+**Chosen.** Every query is scoped by the `company_id` taken from the authenticated user's token, and
+the four security tests read a record that belongs to another company and expect a refusal.
+**Rejected.** RLS policies in the database, or a schema per company.
+**Why.** One entry point (the API) is the only thing that touches the database, so the filter lives in
+one layer and is visible in the code review; RLS would add a second place to get it wrong, and the
+serverless entry reconnects per request with the same role.
+**Cost.** A query that forgets the filter leaks across companies. The tests are the guard, not the
+database, so a new endpoint needs its own scoping check.
 
-**The audit row is written inside the transaction it records.** A separate log table written after
-the fact leaves gaps exactly when something fails. Writing it in the same transaction means a
-committed action always has a row and a rolled-back one never does.
+## D-005 — Redis for the report cache, with an in-process fallback
 
-**Request id and ip travel through `AsyncLocalStorage`.** Passing them as arguments to every service
-call would have been forgotten on the next endpoint someone adds. A request store makes the correct
-thing the default, and the security test asserts a row carries both.
+**Chosen.** `ioredis` against `REDIS_URL`/`REDIS_HOST`; when neither is set, `MemoryCache` implements
+the subset of the Redis API the app uses (`get`, `set`, `keys`, `del`).
+**Rejected.** Requiring a Redis add-on on the free host, or dropping the cache entirely.
+**Why.** The report endpoints are read-heavy and repeat within a session; a cache in front of them is
+worth having. The hosted deployment has no Redis, and a missing cache should degrade, not crash.
+**Cost.** On the hosted copy the cache is per instance, so two instances can answer from different
+copies for the length of the TTL. The status page says `driver: memory` in `/api/health` so this is
+visible rather than assumed.
 
-**The status page's security row is green only when a test proves it.** A page that says "secured"
-because someone wrote the word is worse than no page. `security.proven` is computed from tests whose
-titles start with `security:` in the run that produced the numbers.
+## D-006 — Document numbers come from a counter table, not from `max(id)`
 
-## Status page
+**Chosen.** `doc_sequences (company_id, kind, year, last_value)` is incremented inside the same
+transaction as the document, and the seed writes the starting value for `CUST`, `SUP`, `SKU` and `INV`.
+**Rejected.** `SELECT MAX(number) + 1`, or a Postgres sequence per company.
+**Why.** A number taken outside the transaction is a number two requests can take at once; the counter
+row is locked with the document, so the numbers are gapless per company per year and cannot repeat.
+**Cost.** One extra row write per document, and a company's numbering cannot be changed without
+touching that row.
 
-**Numbers are generated by CI, never typed.** `scripts/status-report.mjs` reads the runners' output
-and writes `status.generated.ts`. A number that can be typed can drift from reality silently.
+## D-007 — The invoice PDF is rendered by headless Chrome
 
-**The numbers commit is shown next to the deployed commit.** The file is written at the end of a run
-and deployed afterwards, so the page can legitimately be one commit behind. Saying which is which is
-cheaper than pretending they are always identical.
+**Chosen.** `puppeteer-core` renders the invoice HTML to A4 (`apps/api/src/modules/invoices/invoice-pdf.ts`),
+with `CHROME_PATH` pointing at the binary.
+**Rejected.** A PDF library that lays out text itself.
+**Why.** The invoice is Arabic and RTL with a right-aligned table; a library that does not shape Arabic
+produces disconnected letters, which is worse than no PDF.
+**Cost.** The PDF route needs a Chrome binary, so it works in the Docker image and only works on a
+serverless host that provides one. The hosted copy does not promise it.
 
-**A pending row says why, and is never counted as done.** An honest gap is a feature; a filled-in gap
-is a lie that survives until someone checks.
+## D-008 — Error tracking is internal
 
-**A restore drill counts as proven only when it compared tables and they all matched.** A drill with
-an empty comparison used to read green. It no longer does: `ok && compared > 0 && matched === compared`.
+**Chosen.** The browser posts uncaught errors to `POST /api/errors`; the row keeps message, stack, url,
+user agent and request id; `GET /api/errors/summary` counts them for the status page.
+**Rejected.** A third-party error service, which would need an account and a key the deployment does
+not have.
+**Why.** The request id already ties a user's screenshot to a log line; storing the error next to it
+costs one table and no account.
+**Cost.** No grouping, no alerting, no release tracking. The summary is a count, and someone has to
+look at it.
 
-## Deployments
+## D-009 — Rate limits are configuration
 
-**Staging is a second Vercel project on the same repository, not a preview URL.** Preview URLs answer
-with Vercel's authentication wall on this plan, which makes them useless as a public review
-environment. A second project with `staging` as its production branch serves the same build publicly,
-on its own Neon branch.
+**Chosen.** `THROTTLE_LIMIT` and `THROTTLE_TTL_MS` come from the environment (defaults 120 per 60 s);
+`POST /api/auth/login` carries its own tighter `@Throttle({ default: { limit: 10, ttl: 60_000 } })`.
+**Rejected.** A hard-coded constant.
+**Why.** CI has to raise the limit to run the end-to-end suite against a live API, and the login route
+has to stay tight in every environment. One number cannot do both.
+**Cost.** A deployment that forgets to set the variables gets the default, which is generous for a
+public demo and tight enough not to be a denial-of-service.
 
-**Staging has its own database, cloned from production once.** Sharing the production database would
-make the staging environment useless for testing a migration, and dangerous for the seed.
+## D-010 — The audit log is a table the API can write but not edit
 
-**Deploys are batched.** The account allows a fixed number of deployments a day across every project,
-and both a git push and a deploy hook spend it. Work is batched into one push per branch; nothing is
-deployed to look at a change.
+**Chosen.** `activity_logs` rows are written by the services on every create, update, post, cancel and
+payment; `GET /api/activity-logs` reads them; there is no update or delete route, and a test asserts
+that a normal user cannot read the log at all.
+**Rejected.** Log lines in the application log only.
+**Why.** "Who changed this invoice" is a question the shop asks about its own staff, and it has to be
+answerable months later, after the log files have rotated.
+**Cost.** One row per write, and the table grows with the business.
 
-## The guided demo
+## Limits of the free tier
 
-**The demo writes one row type and reads only its own.** A public endpoint that can write business
-data is a liability. The demo proves the refusals, the rate limit, the validation and the audit trail
-using its own rows and a transaction that is always rolled back.
-
-**The demo endpoints are on the real API.** A separate mock would prove nothing about the deployed
-system. These hit the same guards, the same validation pipe and the same database.
-
-## Tests
-
-**Integration tests run against a real Postgres, not a mock.** The bugs that matter here are
-transactional and multi-tenant; a mocked repository cannot show either.
-
-**Assertions name the fields they are about.** Whole-object equality turns every new field into a red
-build on a public repository. See `STANDARD.md` section 8.
-
-## Schema changes on a deployed database
-
-**A deployed database is never synchronised, so every column change ships as a migration.** The
-deployment runs with `DB_SYNC=false`; `synchronize` stays on for local work and for CI, where the
-database is created from scratch on every run. On 21 December the production audit table was
-missing the `ip` and `request_id` columns that had been added to the entity three days earlier.
-Nothing failed at boot. The invoice audit insert failed with `column "ip" does not exist` inside
-its transaction, and the two public demo routes that touch the audit table answered 500 - while CI
-stayed green, because CI's database was created with the columns already in it.
-
-Two changes came out of it, and both are permanent:
-
-- **Migrations run at boot.** `migrationsRun` is on unless `RUN_MIGRATIONS=false`, and every
-  migration is written to be idempotent (`ADD COLUMN IF NOT EXISTS`, guarded by `to_regclass`) so
-  it is harmless on a fresh database and on a database that already has the change.
-- **A schema-drift test compares the code to the database.** `test/integration/api.spec.ts` reads
-  `information_schema.columns` for every entity and fails when the code maps a column the database
-  does not have. A test that only ever runs against a freshly created database cannot see drift;
-  this one reads the database's own catalogue and names the table and the missing columns.
-
-**Health reports the commit that is serving.** The deployment host sets `VERCEL_GIT_COMMIT_SHA`
-and a container sets `GIT_COMMIT`; `/api/health` and `/api/status` now answer with the same value,
-so a reader can match the live answer to a build without asking anyone.
+- **Staging.** The `staging` branch builds, but it has no database of its own, so it is not offered as
+  a second deployment. `apps/web/public/axes.json` records this as `staging: pending` with the reason.
+- **Backups.** The hosted database has no managed backup on the free plan. The story is
+  `scripts/backup.sh` (a `pg_dump` kept for 14 days), `scripts/restore.sh`, and the drill in CI that
+  dumps, restores into a scratch database and compares row counts table by table.
+- **Cache.** `MemoryCache` on the hosted copy, as in D-005.
+- **PDF.** Needs a Chrome binary, as in D-007.

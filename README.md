@@ -62,6 +62,28 @@ Useful scripts: `npm run build` (type check + build), `node dist/seed/seed.js` (
 
 ---
 
+## 2b. Analytics layer
+
+A read-only analytics layer sits on top of the same database: data quality (30 checks with approved,
+audited fixes), dashboards (sales, purchasing, profitability, inventory, customers, collections),
+ABC / RFM / true margin / anomaly detection, and interpretable models (demand, stockout probability,
+expected collections, late-payment probability) each measured against a baseline on a time-ordered
+split.
+
+- Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
+  at `GET /api/analytics/catalog`.
+- Nothing in this layer writes to an invoice, a journal entry or stock. Reads are gated by
+  `reports.sales` / `inventory.read`, approvals by `reports.finance`.
+- An eighteen-month, documented test history (weekly seasonality, monthly season, trend, four
+  deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
+  test data and says so.
+- Measured on branch `feat/analytics-layer` (CI run
+  [50953387123](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/50953387123)):
+  106 Jest tests and 117 e2e assertions green, 223 recorded in total, line coverage 80.99% (77.14%
+  before the branch), load test p95 23.0 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
+  The p95 is the health route, not the analytics routes; analytics latency has not been measured on
+  its own yet.
+
 ## 3. What the system does
 
 **Sales**

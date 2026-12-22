@@ -284,6 +284,32 @@ async function main() {
   const afterDemo = await call('GET', '/activity-logs?limit=5', nile.token);
   ok(!JSON.stringify(afterDemo.data || []).includes('forged'), 'no forged audit row was written');
 
+  console.log('== 12. Analytics layer');
+  const ov = await call('GET', '/analytics/overview', nile.token);
+  ok(ov.status === 200 && typeof ov.data?.totals?.revenue === 'number', 'analytics overview answers with real totals', ov.status);
+  ok(ov.data?.meta?.companyId === nileCo.id, 'the overview is scoped to the token company', [ov.data?.meta?.companyId, nileCo.id]);
+  const alexOv = await call('GET', '/analytics/overview', alex.token);
+  ok(alexOv.status === 200 && alexOv.data?.meta?.companyId !== ov.data?.meta?.companyId, 'another company gets its own overview, never this one', alexOv.data?.meta?.companyId);
+  const visitor = await login('demo.viewer@erp.local');
+  ok((await call('GET', '/analytics/overview', visitor.token)).status === 403, 'a user without a reporting permission is refused (403)');
+  ok((await call('GET', '/analytics/overview', sales.token)).status === 200, 'a sales rep with reports.sales can read the overview');
+  const quality = await call('GET', '/analytics/quality', nile.token);
+  ok(quality.status === 200 && typeof quality.data?.summary?.score === 'number', 'the data-quality report answers with a score', quality.status);
+  ok(Array.isArray(quality.data?.issues) && String(quality.data?.policy?.statement || '').includes('لا يعدّل'), 'the quality report states that it never edits a posted record');
+  const demand = await call('GET', '/analytics/forecast/demand?horizon=3', nile.token);
+  ok(demand.status === 200 && Array.isArray(demand.data?.items) && demand.data.items.length > 0, 'the demand forecast answers for the top items', demand.status);
+  ok(demand.data?.items?.[0]?.forecast?.backtest?.leakageChecked === true, 'the forecast reports that no fold trained on its own test window');
+  const demandScores = demand.data?.items?.[0]?.forecast?.backtest?.scores || [];
+  ok(demandScores.length >= 3 && demandScores.some((s) => s.baseline) && demandScores.some((s) => s.name === demand.data.items[0].forecast.model), 'the forecast reports a baseline next to the chosen model', demandScores.map((s) => [s.name, s.baseline, s.mae]));
+  const catalog = await call('GET', '/analytics/catalog', nile.token);
+  ok(catalog.status === 200 && (catalog.data?.metrics || []).length > 15, 'the metric catalogue lists the definition of every metric', catalog.status);
+  const csvRes = await fetch(API + '/analytics/export/abc?format=csv', { headers: { authorization: 'Bearer ' + nile.token } });
+  // The BOM has to be checked on the bytes: fetch's .text() decodes UTF-8 and drops a leading BOM,
+  // so a text-based check could never see one even when the server sends it.
+  const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+  const csvBom = csvBytes[0] === 0xef && csvBytes[1] === 0xbb && csvBytes[2] === 0xbf;
+  ok(csvRes.status === 200 && String(csvRes.headers.get('content-type')).includes('text/csv') && csvBom, 'the CSV export arrives with a BOM so Excel reads Arabic', [csvRes.status, Array.from(csvBytes.slice(0, 3))]);
+
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   if (fail) { console.log('FAILED:', failures); process.exit(1); }
 }

@@ -15,6 +15,7 @@ import {
     Undo2,
     UserRound,
     Users,
+    TrendingUp,
     X,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
@@ -36,7 +37,8 @@ const menu = [
     { to: '/inventory', label: 'المخزون والحركات', icon: Boxes, permission: 'inventory.read' },
     { to: '/accounts', label: 'دليل الحسابات', icon: BookOpen, permission: 'accounts.read' },
     { to: '/journal', label: 'القيود اليومية', icon: FileText, permission: 'entries.read' },
-    { to: '/reports', label: 'التقارير والتحليلات', icon: BarChart3, permission: 'reports.sales' },
+    { to: '/reports', label: 'التقارير المالية', icon: BarChart3, permission: 'reports.sales' },
+    { to: '/analytics', label: 'تحليل البيانات', icon: TrendingUp, permission: 'reports.sales' },
     { to: '/activity', label: 'سجل النشاط', icon: History, permission: 'audit.read' },
     { to: '/status', label: 'حالة النظام', icon: Activity, permission: '' },
 ];

@@ -18,6 +18,7 @@ import Inventory from './pages/Inventory';
 import Accounts from './pages/Accounts';
 import Journal from './pages/Journal';
 import Reports from './pages/Reports';
+import Analytics from './pages/Analytics';
 import ActivityLog from './pages/ActivityLog';
 import Status from './pages/Status';
 import Demo from './pages/Demo';
@@ -51,6 +52,7 @@ export function App() {
                 <Route path="/accounts" element={<PermissionGuard permission="accounts.read"><Accounts /></PermissionGuard>} />
                 <Route path="/journal" element={<PermissionGuard permission="entries.read"><Journal /></PermissionGuard>} />
                 <Route path="/reports" element={<PermissionGuard permission="reports.sales"><Reports /></PermissionGuard>} />
+                <Route path="/analytics" element={<PermissionGuard permission="reports.sales"><Analytics /></PermissionGuard>} />
                 <Route path="/activity" element={<PermissionGuard permission="audit.read"><ActivityLog /></PermissionGuard>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

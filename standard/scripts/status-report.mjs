@@ -15,6 +15,9 @@ const load = readJson(arg('load', 'load-results.json'));
 const drill = readJson(arg('drill', 'drill.json'));
 const e2eLog = arg('e2e-log', null);
 const out = arg('out', 'src/status/status.generated.ts');
+// The same object as JSON, so a deployed build can read the newest numbers over HTTP instead of
+// carrying them inside itself. That is what lets the page show the current run without a build.
+const jsonOut = arg('json-out', null);
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
 let e2ePassed = 0;
@@ -118,4 +121,8 @@ export const STATUS = ${JSON.stringify(status, null, 4)};
 `;
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, ts);
+if (jsonOut) {
+    mkdirSync(dirname(jsonOut), { recursive: true });
+    writeFileSync(jsonOut, JSON.stringify(status, null, 2) + '\n');
+}
 console.log(`status written to ${out}: ${total} tests, coverage lines ${status.coverage.lines}%`);

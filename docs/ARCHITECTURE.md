@@ -1,107 +1,120 @@
-# Architecture
+# Architecture — ERP for a small trading company
 
-What this system is made of, how a request travels through it, and where each number on the status
-page comes from. Read this before changing anything structural.
+**What it is.** An ERP for a trading company that sells on credit. Customers, suppliers, products,
+sales invoices, purchase invoices, sales returns, stock movements, payments, double-entry accounting
+and the financial statements live in one system, in an Arabic RTL interface, for more than one
+company, with roles that decide who may do what. A stranger can open the live link, sign in with a
+seeded demo account, post an invoice and watch the stock, the journal and the trial balance move
+together.
 
-## Shape
+**Live.** https://erp-accounting-two.vercel.app · **Health.** https://erp-accounting-two.vercel.app/api/health ·
+**Status.** https://erp-accounting-two.vercel.app/api/status · **Swagger.** https://erp-accounting-two.vercel.app/docs ·
+**Code.** https://github.com/moamen-altanahy/erp-sales-purchasing-accounting
 
-One repository, two deployables, one database:
+## Components
 
-```
-apps/api   NestJS 10 · TypeORM · Postgres · Redis (optional, memory fallback)
-apps/web   React 18 · Vite · Tailwind · TanStack Query
-           built to static files, served by the API's own rewrites on Vercel
-api/index.js  the serverless entry point: boots the Nest app once per instance
-```
+| Layer | Technology | Why |
+| --- | --- | --- |
+| API | NestJS 10 on Node 22, TypeORM 0.3 | guards, dependency injection and DTO validation are the product here: permissions, throttling and request context are wired once and applied per route |
+| Database | PostgreSQL 16 | the invariants are transactional (row locks, one journal per invoice, money in `decimal` columns) and Postgres is what enforces them |
+| Cache | Redis 7 through `ioredis`; `MemoryCache` when `REDIS_URL` is unset | report reads repeat, so they are cached; the in-process fallback keeps the serverless deployment working without a Redis add-on |
+| Frontend | React 18, Vite 5, Tailwind, TanStack Query, Recharts | an RTL-first single page app over the JSON API |
+| Proxy | Nginx (Docker Compose) | one origin for the SPA and `/api` when the whole stack runs locally |
+| Hosting | Vercel for the hosted app (`api/index.js` serverless entry); Docker Compose for the full stack | the hosted copy needs no server to babysit, the compose file is the reproducible one |
 
-The web app is not a separate service. In production the Vercel project rewrites `/api/*` to the
-function and `/status`, `/demo` and `/assets/*` to the built files, so the browser talks to one
-origin and there is no CORS surface.
+## Request path
 
-## Request flow
-
-1. `requestContext` middleware opens an `AsyncLocalStorage` store for the request: request id, ip,
-   path, method. Everything downstream can read it without passing arguments around.
-2. `jsonOnly`, security headers and the body limit run next (`main.ts`).
-3. `JwtAuthGuard` resolves the bearer token into a user; `PermissionsGuard` reads the
-   `@RequirePermissions()` metadata on the handler and compares it to the user's role.
-4. The service layer runs the work. Every write that touches money happens inside one transaction:
-   invoice post, payment, stock movement, and the journal entry they produce.
-5. `CoreService.log()` writes the activity row **inside that same transaction**, so a rolled-back
-   action leaves no audit row and a committed one always has one. The row carries who, what, which
-   record, when, the ip and the request id, all read from the request store.
-6. `TransformInterceptor` wraps the answer in `{ success, data }`; `HttpExceptionFilter` turns any
-   throw into `{ success: false, statusCode, message, requestId, path, timestamp }`.
+1. Nginx, or Vercel's edge, hands the request to the API entry.
+2. `requestContext` middleware (`src/common/middleware/request-context.middleware.ts`) runs first: it
+   takes or mints one request id, sets the security headers (`X-Content-Type-Options`, `X-Frame-Options`,
+   `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS in production), and
+   wraps `writeHead` so `X-Response-Time-ms` is set before the headers go out.
+3. The throttler guard applies the per-client budget: `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS`
+   (defaults 120 per 60 s), and a tighter 10 per 60 s on `POST /api/auth/login`.
+4. `JwtAuthGuard` reads the bearer token, then `PermissionsGuard` checks the `@RequirePermissions`
+   code on the route against the user's role for that company.
+5. Controller → service → one database transaction.
+6. `TransformInterceptor` shapes the success body; `HttpExceptionFilter` shapes the failure body and
+   keeps the request id in it.
+7. One JSON log line per request: request id, method, path, status, milliseconds, ip.
 
 ## Data model
 
-Sixteen entities under `apps/api/src/modules/*/*.entity.ts`. The ones that matter:
+21 tables (`@Entity` in `apps/api/src/modules/**`):
 
-| Entity | Holds | Notes |
-| --- | --- | --- |
-| `Company` | the tenant | every other business row carries `companyId` |
-| `User`, `Role` | people and their permission list | roles are per company, permissions are strings |
-| `Customer`, `Supplier`, `Product` | the parties and the catalogue | unique `(companyId, code)` / `(companyId, sku)` |
-| `Invoice`, `InvoiceItem` | the sale | statuses: draft, posted, paid, partially paid, cancelled |
-| `Payment` | money received | cannot exceed what is still due |
-| `JournalEntry`, `JournalLine` | the ledger | every post, payment, purchase and stock move writes here |
-| `InventoryMovement` | stock in and out | the stock figure is derived from these, not stored twice |
-| `ActivityLog` | the audit trail | written in the same transaction as the change it records |
-| `ErrorEvent` | recorded server errors | read by the monitoring row |
-| `DocSequence` | the per-company numbering | `(companyId, kind, year)` unique, so numbers never repeat |
+| Table | Carries |
+| --- | --- |
+| `companies`, `users`, `roles` | tenancy and who may do what inside a company |
+| `customers`, `suppliers`, `products` | the parties and the catalogue, with `credit_limit`, `reorder_level`, `tax_rate` |
+| `invoices`, `invoice_items` | the sales document and its lines; status `draft`, `posted`, `partially_paid`, `paid`, `returned` or `cancelled`, derived from the money fields by `settledStatus` |
+| `purchase_invoices`, `purchase_items` | purchases that bring stock in |
+| `sales_returns`, `sales_return_items` | returns that put stock back and credit the invoice |
+| `supplier_payments` | money paid out to suppliers |
+| `inventory_movements` | every stock change with `quantity`, `unit_cost` and `balance_after` |
+| `journal_entries`, `journal_lines` | the double-entry book behind every posted document |
+| `payments` | money received against an invoice, and its cancellation |
+| `accounts` | the chart of accounts the journal lines point at |
+| `doc_sequences` | one counter per company per document kind, so numbers never repeat |
+| `activity_logs` | who changed what, on which record, under which request id and ip |
+| `error_events` | browser and server errors with the request id that produced them |
 
-Tenancy is enforced by the service layer: every query is filtered by the `companyId` on the
-authenticated user, never by a value from the request body. The security tests prove this by having
-one company try to read another company's record.
+Invariants the schema and the services protect:
 
-## Money and numbers
+- stock never goes negative: the posting path locks the product row (`FOR UPDATE`, or TypeORM
+  `pessimistic_write`) inside the same transaction that writes the movement;
+- an invoice cannot be posted twice: `lockInvoice` takes `SELECT … FOR UPDATE` on the invoice row and
+  the status transition is checked inside the lock;
+- every journal entry balances: `journal_lines` carry debit and credit in `decimal(14,2)`, and
+  `accounting.service.ts` throws `القيد غير متوازن` when the two sides disagree;
+- money and quantities are `decimal` columns with the `numeric` transformer, never floats;
+- a company sees only its own rows: every query is scoped by `company_id`, and four tests read
+  another company's record and expect a refusal.
 
-Amounts are `decimal(14,2)` in the database, converted to numbers by a TypeORM transformer at the
-edge, and rounded once at the point of writing. Tax is a per-company rate (14% in the seed) applied
-per line. The reports (trial balance, P&L, balance sheet, cash flow, aging, inventory valuation) all
-read the ledger rather than recomputing from invoices, so they reconcile by construction.
+## Routes
 
-## Where the status page's numbers come from
+The surface, as declared by the controllers (`apps/api/src/modules/**/*.controller.ts`):
 
-Nothing on `/status` is typed by hand:
+- `auth`: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
+- `companies`: `GET /api/companies`, `GET /api/companies/current`, `GET /api/companies/:id`,
+  `POST /api/companies`, `PATCH /api/companies/:id`, `PATCH /api/companies/:id/toggle`
+- `customers`, `products`: `GET`, `GET /:id`, `POST`, `PATCH /:id`, `DELETE /:id` (plus
+  `GET /api/products/low-stock`)
+- `invoices`: `GET`, `GET /:id`, `POST`, `PATCH /:id`, `POST /:id/post`, `POST /:id/cancel`,
+  `DELETE /:id`, `GET /:id/pdf`, `GET /:id/e-invoice`
+- `payments`: `GET`, `POST`, `POST /:id/cancel`
+- `inventory`: `GET /api/inventory/movements`, `GET /api/inventory/valuation`, `POST /api/inventory/adjust`
+- `accounting`: `GET`/`POST /api/accounting/accounts`, `GET`/`POST /api/accounting/entries`,
+  `POST /api/accounting/entries/:id/post`, `POST /api/accounting/entries/:id/void`,
+  `GET /api/accounting/trial-balance`, `GET /api/accounting/ledger/:accountId`,
+  `GET /api/accounting/balance-sheet`, `GET /api/accounting/cash-flow`
+- `reports`: `GET /api/reports/dashboard`, `sales-summary`, `sales-by-product`, `sales-by-customer`,
+  `profit-loss`, `customer-aging`
+- `users`: `GET`, `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id`
+- `activity-logs`: `GET /api/activity-logs`; `backup`: `GET /api/backup/export`
+- operations: `GET /api/health`, `GET /api/status`, `POST /api/errors`, `GET /api/errors/summary`
+- `demo`: `POST /api/demo/ping`, `POST /api/demo/note`, `GET /api/demo/audit`, `GET /api/demo/seed`,
+  `POST /api/demo/boundary`, `POST /api/demo/duplicate` (the guided in-app demo; it writes only `demo.*`
+  rows, never a business record, and the duplicate probe always rolls back)
 
-```
-jest --coverage --json  ─┐
-tests/api.e2e.mjs       ─┼─> scripts/status-report.mjs ─> apps/api/src/modules/core/status.generated.ts
-scripts/load-test.mjs   ─┤                                        │
-scripts/backup-restore-drill.mjs ─┘                                v
-                                                        GET /api/status -> status.html
-```
+## Where the numbers on the status page come from
 
-`status-report.mjs` reads the runners' own output files, counts unit and integration tests from the
-files they live in, and refuses to call the restore drill proven unless it compared tables and they
-all matched. The page also makes a live call to `/api/health` when it loads, and a live latency
-sample, so a stale file cannot hide a dead database.
+`.github/workflows/ci.yml` runs, in this order: `npx tsc` (type check), `jest --coverage --json
+--outputFile=test-results.json`, the API started against Postgres 16 and Redis 7 service containers,
+`node tests/api.e2e.mjs`, `node scripts/load-test.mjs` (300 requests, concurrency 15, p95 budget
+2000 ms) and `node scripts/backup-restore-drill.mjs`. `scripts/status-report.mjs` then reads the
+coverage summary, the jest results, the load output, the drill output and the e2e log and writes
+`apps/api/src/modules/core/status.generated.ts`. The page at `/api/status` serves that file; the file
+is committed back by CI so the deployment that follows shows the numbers of the run that produced it.
+No number on that page is typed by hand.
 
-The axes that are not produced by a runner (documentation, seed data, the video) live in
-`apps/web/public/axes.json`, and each carries the URL of its evidence.
+## Known limits
 
-## The guided demo
-
-`apps/api/src/modules/demo/*` is public on purpose and is the only unauthenticated write path in the
-system. It writes exactly one kind of row (`action = 'demo.*'`), never a business record, and it
-cannot read another company's activity: `/api/demo/audit` filters to the demo's own rows. The
-duplicate probe runs in a transaction that is always rolled back. This is how a visitor can trigger a
-real refusal without being able to damage real data.
-
-## Background jobs
-
-There are none. Everything runs on the request. The seed runs at boot when `SEED_ON_BOOT=true` and is
-idempotent through the `seed_state` table, which makes it safe on a serverless instance that boots
-many times.
-
-## Deployment
-
-| Environment | Project | Branch | Database |
-| --- | --- | --- | --- |
-| production | `erp-accounting` | `main` | Neon branch `production` |
-| staging | `erp-staging` | `staging` | Neon branch `staging` (copy-on-write clone) |
-
-Both are the same build. The only difference is the connection string in the environment. The CI
-workflow writes the numbers file and commits it back to `main` with `[skip ci]`, so the deployed
-build shows the run that produced it.
+- Staging is not offered: the `staging` branch deploys a preview build but has no database of its
+  own, so `apps/web/public/axes.json` records `staging: pending` with that reason instead of pointing
+  at production.
+- On the hosted deployment the cache is `MemoryCache` (per instance) unless a `REDIS_URL` is provided.
+- The hosted copy runs on Vercel's serverless functions, so the invoice PDF (headless Chrome through
+  `puppeteer-core`) needs `CHROME_PATH` to point at a binary the function can run; the Docker image
+  carries one, the hosted function does not promise it.
+- The trial balance, balance sheet and cash flow are computed from `journal_lines` at read time with
+  a cache in front, not from a materialised summary table.
