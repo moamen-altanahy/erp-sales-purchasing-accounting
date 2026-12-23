@@ -81,14 +81,27 @@ describeIf('analytics layer (integration)', () => {
         expect(alex.status).toBe(200);
         expect(nile.body.data.meta.companyId).toBe(nileCompanyId);
         expect(alex.body.data.meta.companyId).toBe(alexCompanyId);
-        const [row] = await ds.query(
-            `SELECT COALESCE(SUM(l.line_total - l.tax_amount), 0)::float AS net
-             FROM invoices i JOIN invoice_items l ON l.invoice_id = i.id
-             WHERE i.company_id = $1 AND i.status IN ('posted','partially_paid','paid','returned')`,
-            [nileCompanyId],
-        );
-        const [returns] = await ds.query(`SELECT COALESCE(SUM(net_total), 0)::float AS net FROM sales_returns WHERE company_id = $1`, [nileCompanyId]);
-        expect(Math.round(nile.body.data.totals.revenue * 100)).toBe(Math.round((Number(row.net) - Number(returns.net)) * 100));
+        // Both sums come from one snapshot, taken in a single repeatable-read transaction: read
+        // separately, a write landing between them moved the expected figure, and the test failed on
+        // a difference of a hundred piastres that was never a defect in the code.
+        const qr = ds.createQueryRunner();
+        await qr.connect();
+        await qr.startTransaction('REPEATABLE READ');
+        let expected: number;
+        try {
+            const [row] = await qr.query(
+                `SELECT COALESCE(SUM(l.line_total - l.tax_amount), 0)::float AS net
+                 FROM invoices i JOIN invoice_items l ON l.invoice_id = i.id
+                 WHERE i.company_id = $1 AND i.status IN ('posted','partially_paid','paid','returned')`,
+                [nileCompanyId],
+            );
+            const [returns] = await qr.query(`SELECT COALESCE(SUM(net_total), 0)::float AS net FROM sales_returns WHERE company_id = $1`, [nileCompanyId]);
+            expected = Number(row.net) - Number(returns.net);
+        } finally {
+            await qr.rollbackTransaction();
+            await qr.release();
+        }
+        expect(Math.round(nile.body.data.totals.revenue * 100)).toBe(Math.round(expected * 100));
     });
 
     it('refuses a user who has no reporting permission with 403, and allows a sales rep', async () => {
