@@ -772,15 +772,20 @@ export class AnalyticsService implements OnModuleInit {
         refused.push({ id, reason: `هذا الحقل ليس ضمن حقول البيانات الأساسية القابلة للإصلاح (${key})` });
         continue;
       }
-      const fix = issue.fix;
-      await this.ds.transaction(async (m) => {
-        const rows = await m.query(`UPDATE ${table} SET ${column} = $1 WHERE id = $2 AND company_id = $3 RETURNING id`, [fix.after, fix.recordId, companyId]);
-        if (!rows.length) throw new BadRequestException('السجل غير موجود في هذه الشركة');
-        await this.core.log(m, user, 'analytics.fix.apply', issue.fix!.entity, fix.recordId,
-          `إصلاح جودة بيانات: ${fix.recordLabel} · ${key}: ${String(fix.before)} ← ${String(fix.after)}`,
-          { proposalId: id, issueType: issue.type, field: key, before: fix.before, after: fix.after, why: fix.why });
-      });
-      applied.push({ id, label: fix.recordLabel, field: key, before: fix.before, after: fix.after });
+      // One finding can cover several records ("three products have no category"). Approving it
+      // repairs all of them and writes an audit row each, because a button that says it fixes the
+      // finding and then fixes one record is a lie the reader only discovers later.
+      const fixes = issue.fixes && issue.fixes.length ? issue.fixes : [issue.fix];
+      for (const fix of fixes) {
+        await this.ds.transaction(async (m) => {
+          const rows = await m.query(`UPDATE ${table} SET ${column} = $1 WHERE id = $2 AND company_id = $3 RETURNING id`, [fix.after, fix.recordId, companyId]);
+          if (!rows.length) throw new BadRequestException('السجل غير موجود في هذه الشركة');
+          await this.core.log(m, user, 'analytics.fix.apply', issue.fix!.entity, fix.recordId,
+            `إصلاح جودة بيانات: ${fix.recordLabel} · ${key}: ${String(fix.before)} ← ${String(fix.after)}`,
+            { proposalId: id, issueType: issue.type, field: key, before: fix.before, after: fix.after, why: fix.why });
+        });
+        applied.push({ id, label: fix.recordLabel, field: key, before: fix.before, after: fix.after });
+      }
     }
     await this.invalidate(companyId);
     const after = await this.quality(companyId);
@@ -810,10 +815,13 @@ export class AnalyticsService implements OnModuleInit {
         refused.push({ id, reason: 'المقترح غير موجود أو لم يعد صالحاً' });
         continue;
       }
-      await this.core.log(null, user, 'analytics.fix.reject', issue.fix.entity, issue.fix.recordId,
-        `رفض إصلاح جودة بيانات: ${issue.fix.recordLabel} · ${issue.fix.entity}.${issue.fix.field}`,
-        { proposalId: id, issueType: issue.type, field: `${issue.fix.entity}.${issue.fix.field}`, before: issue.fix.before, after: issue.fix.after, reason: cleanReason });
-      rejected.push({ id, label: issue.fix.recordLabel });
+      const fixes = issue.fixes && issue.fixes.length ? issue.fixes : [issue.fix];
+      for (const fix of fixes) {
+        await this.core.log(null, user, 'analytics.fix.reject', fix.entity, fix.recordId,
+          `رفض إصلاح جودة بيانات: ${fix.recordLabel} · ${fix.entity}.${fix.field}`,
+          { proposalId: id, issueType: issue.type, field: `${fix.entity}.${fix.field}`, before: fix.before, after: fix.after, reason: cleanReason });
+        rejected.push({ id, label: fix.recordLabel });
+      }
     }
     await this.invalidate(user.companyId);
     return { rejected, refused, rejectedCount: rejected.length, refusedCount: refused.length };

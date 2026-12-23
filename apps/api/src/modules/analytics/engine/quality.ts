@@ -65,7 +65,11 @@ export interface QualityIssue {
   records: QualityRecordRef[];
   recordsTruncated: boolean;
   fixable: boolean;
+  /** The first fix, kept for the single-record case and for older callers. */
   fix?: QualityFix;
+  /** Every fix this finding can offer, one per record. A grouped finding is split before it is
+   *  returned, so in practice this is one, but the array is what makes that possible. */
+  fixes?: QualityFix[];
   /** why nothing can be approved automatically, said in the report rather than left to the reader */
   noAutoFixReason: string | null;
   /** Financial rows are reviewed by a person in the accounting screens; the system never rewrites them. */
@@ -125,6 +129,7 @@ function issue(
     recordsTruncated: refs.length > MAX_RECORDS,
     fixable: fixes.length > 0,
     fix: first,
+    fixes: fixes.length > 1 ? fixes : undefined,
     noAutoFixReason: fixes.length > 0 ? null : NO_AUTO_FIX_REASON[type] || 'مراجعة بشرية: لا يوجد إصلاح آمن يمكن تنفيذه تلقائياً',
     reviewOnly: fixes.length === 0 ? reviewOnly : false,
   };
@@ -429,8 +434,19 @@ export function summariseQuality(issues: QualityIssue[], ds: QualityDataset): Qu
     bySeverityRecords[i.severity] += i.count;
   }
   const checkedRecords = ds.customers.length + ds.products.length + ds.invoices.length + ds.lines.length + ds.payments.length + ds.entries.length + ds.movements.length;
-  // A score a person can read: each high finding costs 8 points, each medium 3, each low 1, floored at 0.
-  const score = Math.max(0, 100 - bySeverity.high * 8 - bySeverity.medium * 3 - bySeverity.low * 1);
+  // A score a person can read: each KIND of problem costs 8 points when it is high, 3 when it is
+  // medium and 1 when it is low, floored at 0. Counted by kind and not by finding, so splitting a
+  // finding into one row per record cannot move the published score - the score describes the data,
+  // not how the report chooses to lay it out.
+  const severityRank: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+  const worstByType = new Map<string, Severity>();
+  for (const i of issues) {
+    const seen = worstByType.get(i.type);
+    if (!seen || severityRank[i.severity] < severityRank[seen]) worstByType.set(i.type, i.severity);
+  }
+  let penalty = 0;
+  for (const severity of worstByType.values()) penalty += severity === 'high' ? 8 : severity === 'medium' ? 3 : 1;
+  const score = Math.max(0, 100 - penalty);
   const found = new Set(issues.map((i) => i.type));
   return {
     checkedRecords,

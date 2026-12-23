@@ -42,6 +42,19 @@ const types = (ds: QualityDataset) => runQualityChecks(ds).map((i) => i.type);
 const find = (ds: QualityDataset, type: string) => runQualityChecks(ds).find((i) => i.type === type);
 
 describe('data quality engine', () => {
+  it('scores by kind of problem, so splitting a finding into rows does not move the score', () => {
+    const one = dataset();
+    one.products.push({ id: 'p3', sku: 'SKU-0003', name: 'لوحة مفاتيح', category: '', price: 80, cost: 50, stockQty: 10, reorderLevel: 5 });
+    const two = dataset();
+    two.products.push({ id: 'p3', sku: 'SKU-0003', name: 'لوحة مفاتيح', category: '', price: 80, cost: 50, stockQty: 10, reorderLevel: 5 });
+    two.products.push({ id: 'p4', sku: 'SKU-0004', name: 'كاميرا', category: '', price: 80, cost: 50, stockQty: 10, reorderLevel: 5 });
+    const a = summariseQuality(runQualityChecks(one), one);
+    const b = summariseQuality(runQualityChecks(two), two);
+    expect(a.score).toBe(b.score);
+    // The record count still grows, because two records carry the problem.
+    expect(b.problems).toBeGreaterThan(a.problems);
+  });
+
   it('finds nothing high on a clean dataset', () => {
     const issues = runQualityChecks(dataset());
     expect(issues.filter((i) => i.severity === 'high')).toEqual([]);

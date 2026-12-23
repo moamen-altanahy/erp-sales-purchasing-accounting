@@ -137,6 +137,8 @@ describeIf('analytics layer (integration)', () => {
              VALUES ($1, 'SKU-DQ-INT', 'صنف للاختبار بلا تصنيف', '', 'قطعة', 100, 60, 0, 5, 14) RETURNING id`,
             [nileCompanyId],
         );
+        // Its own state: no refusal of this kind of finding is left over from another test.
+        await ds.query(`DELETE FROM activity_logs WHERE action = 'analytics.fix.reject' AND meta->>'issueType' = 'product_missing_category'`);
         const report = await get('/api/analytics/quality');
         const issue = report.body.data.issues.find((i: any) => i.type === 'product_missing_category' && i.records.some((r: any) => r.id === product.id));
         expect(issue).toBeTruthy();
@@ -159,7 +161,10 @@ describeIf('analytics layer (integration)', () => {
             .set('Authorization', `Bearer ${token}`)
             .send({ proposalIds: [proposalId] });
         expect(applied.status).toBe(201);
-        expect(applied.body.data.appliedCount).toBe(1);
+        // Approving a finding repairs every record it covers, so the count is the records it fixed,
+        // and this product has to be one of them.
+        expect(applied.body.data.appliedCount).toBeGreaterThanOrEqual(1);
+        expect(applied.body.data.applied.some((a: any) => String(a.label).includes('SKU-DQ-INT'))).toBe(true);
         const [fixed] = await ds.query(`SELECT category FROM products WHERE id = $1`, [product.id]);
         expect(fixed.category).toBe('غير مصنف');
 
@@ -266,6 +271,7 @@ describeIf('analytics layer (integration)', () => {
              VALUES ($1, 'SKU-DQ-REJ', 'صنف للرفض بلا تصنيف', '', 'قطعة', 100, 60, 0, 5, 14) RETURNING id`,
             [nileCompanyId],
         );
+        await ds.query(`DELETE FROM activity_logs WHERE action = 'analytics.fix.reject' AND meta->>'issueType' = 'product_missing_category'`);
         const report = await get('/api/analytics/quality');
         const issue = report.body.data.issues.find((i: any) => i.type === 'product_missing_category' && i.records.some((r: any) => r.id === product.id));
         expect(issue).toBeTruthy();
@@ -275,7 +281,8 @@ describeIf('analytics layer (integration)', () => {
             .set('Authorization', `Bearer ${token}`)
             .send({ proposalIds: [issue.proposalId], reason: 'التصنيف يحدده فريق المخزون' });
         expect(rejected.status).toBe(201);
-        expect(rejected.body.data.rejectedCount).toBe(1);
+        // A refusal covers every record of the finding, so the count is records, not findings.
+        expect(rejected.body.data.rejectedCount).toBeGreaterThanOrEqual(1);
         const after = await get('/api/analytics/quality');
         const same = after.body.data.issues.find((i: any) => i.proposalId === issue.proposalId);
         expect(same.rejected).toBe(true);
@@ -292,13 +299,16 @@ describeIf('analytics layer (integration)', () => {
     });
 
     it('refuses a refusal with no written reason, and keeps the reason that was written', async () => {
+        // A kind of finding no other test in this file touches, so a refusal left behind by another
+        // test cannot decide this one: the row is its own, with a category but no reorder level.
         const [product] = await ds.query(
             `INSERT INTO products (company_id, sku, name, category, unit, price, cost, stock_qty, reorder_level, tax_rate)
-             VALUES ($1, 'SKU-DQ-NOREASON', 'صنف بلا سبب رفض', '', 'قطعة', 100, 60, 0, 5, 14) RETURNING id`,
+             VALUES ($1, 'SKU-DQ-NOREASON', 'صنف بلا سبب رفض', 'اختبار', 'قطعة', 100, 60, 0, 0, 14) RETURNING id`,
             [nileCompanyId],
         );
+        await ds.query(`DELETE FROM activity_logs WHERE action = 'analytics.fix.reject' AND meta->>'issueType' = 'product_reorder_missing'`);
         const report = await get('/api/analytics/quality');
-        const issue = report.body.data.issues.find((i: any) => i.type === 'product_missing_category' && i.records.some((r: any) => r.id === product.id));
+        const issue = report.body.data.issues.find((i: any) => i.type === 'product_reorder_missing' && i.records.some((r: any) => r.id === product.id));
         expect(issue).toBeTruthy();
 
         const missing = await request(http)
