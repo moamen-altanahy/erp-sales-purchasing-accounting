@@ -46,11 +46,21 @@ export async function runSeed(app: INestApplicationContext) {
     });
     logger.log('Base seed committed');
   }
-  await seedOpeningInvoices(app, ds, logger);
-  await seedEdgeCases(app, ds, logger);
-  await seedDemoPurchases(ds, logger, app.get(PurchasesService));
-  await seedAnalyticsHistory(app, ds, logger);
-  await logSeedCounts(ds, logger);
+  // Each step is independent: one company the step cannot handle must not stop the steps after it.
+  // The staging database had a company with no manager, and an unguarded `manager.id` in the opening
+  // invoices step aborted the whole seed - so the demo purchases never ran and nothing said why.
+  const step = async (name: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (e: any) {
+      logger.error(`seed step "${name}" failed: ${e?.message || String(e)}`);
+    }
+  };
+  await step('opening invoices', () => seedOpeningInvoices(app, ds, logger));
+  await step('edge cases', () => seedEdgeCases(app, ds, logger));
+  await step('demo purchases', () => seedDemoPurchases(ds, logger, app.get(PurchasesService)));
+  await step('analytics history', () => seedAnalyticsHistory(app, ds, logger));
+  await step('seed counts', () => logSeedCounts(ds, logger));
   logger.log('Login: admin@erp.local / Admin@123');
 }
 
@@ -152,9 +162,15 @@ async function seedOpeningInvoices(app: INestApplicationContext, ds: DataSource,
     const existing = await ds.query(`SELECT count(*)::int c FROM invoices WHERE company_id = $1`, [company.id]);
     if (existing[0].c > 0) continue;
     const manager = await ds.getRepository(User).findOne({ where: { companyId: company.id, isSuperAdmin: false } });
-    const user = { id: manager.id, companyId: company.id, fullName: manager.fullName };
     const customers = await ds.getRepository(Customer).find({ where: { companyId: company.id }, take: 25 });
     const products = await ds.getRepository(Product).find({ where: { companyId: company.id }, take: 30 });
+    // A company can exist with no ordinary user, or with no customer or product yet. That is a state
+    // to report, not an exception: `manager.id` on undefined used to abort the whole seed.
+    if (!manager || !customers.length || !products.length) {
+      logger.warn(`opening invoices skipped for ${company.name}: ${!manager ? 'no non-super-admin user' : !customers.length ? 'no customers' : 'no products'}`);
+      continue;
+    }
+    const user = { id: manager.id, companyId: company.id, fullName: manager.fullName };
     for (let n = 0; n < count; n++) {
       const date = new Date(Date.now() - Math.floor(rnd() * 29) * 86400000).toISOString().slice(0, 10);
       // Real terms, not due-on-the-day: with dueDate = date every invoice is overdue the moment it is

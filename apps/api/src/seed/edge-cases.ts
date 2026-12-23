@@ -73,6 +73,10 @@ export async function seedEdgeCases(app: INestApplicationContext, ds: DataSource
             } as any));
 
             const manager = await m.getRepository(User).findOne({ where: { companyId: nile.id, isSuperAdmin: false } });
+            if (!manager) {
+                logger.warn('edge seed skipped: the first company has no non-super-admin user to act as');
+                return;
+            }
             const user = { id: manager.id, companyId: nile.id, fullName: manager.fullName, permissions: [], isSuperAdmin: false } as any;
             const normal = await m.getRepository(Customer).findOne({ where: { companyId: nile.id, code: 'CUST-0001' } });
             const p = await m.getRepository(Product).findOne({ where: { companyId: nile.id, sku: 'SKU-0001' } });
