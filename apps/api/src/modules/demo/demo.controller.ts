@@ -64,7 +64,17 @@ export class DemoController {
             // never started at all - the flag was off, not the data.
             seedMarkers = null;
         }
-        return { rows, seedMarkers };
+        // The flag decides whether the seed runs at all on this host, so a reader can tell "the
+        // seed never ran" from "the seed ran and something failed" without the platform's logs.
+        const seedOnBoot = String(process.env.SEED_ON_BOOT || '').toLowerCase() === 'true';
+        let purchaseInvoices: number | null = null;
+        try {
+            const n = await this.ds.query(`SELECT count(*)::int AS n FROM purchase_invoices`);
+            purchaseInvoices = n[0].n;
+        } catch {
+            purchaseInvoices = null;
+        }
+        return { rows, seedMarkers, seedOnBoot, purchaseInvoices };
     }
 
     /** Zero, negative and an absurd number, refused by the same validation an invoice line uses. */
