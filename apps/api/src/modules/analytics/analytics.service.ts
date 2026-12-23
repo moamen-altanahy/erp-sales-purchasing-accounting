@@ -887,6 +887,24 @@ export class AnalyticsService implements OnModuleInit {
           { name: 'الأعمار', columns: [{ key: 'label', title: 'الفئة' }, { key: 'invoices', title: 'الفواتير' }, { key: 'amount', title: 'القيمة' }], rows: c.aging },
         ];
       }
+      case 'purchases': {
+        // The purchases tab has its own export button, so the report it exports has to exist here:
+        // without this case the button answered 400 "unknown report" and downloaded nothing.
+        const p = await this.purchases(companyId, query);
+        return [
+          { name: 'ملخص المشتريات', columns: [{ key: 'metric', title: 'المؤشر' }, { key: 'value', title: 'القيمة' }], rows: [
+            { metric: 'المشتريات بدون ضريبة', value: p.totals.net },
+            { metric: 'الضريبة', value: p.totals.tax },
+            { metric: 'عدد الفواتير', value: p.totals.invoices },
+            { metric: 'الموردون', value: p.totals.suppliers },
+            { metric: 'الأصناف', value: p.totals.items },
+            { metric: 'متوسط الفاتورة', value: p.totals.averageInvoice },
+          ] },
+          { name: 'المشتريات أسبوعياً', columns: [{ key: 'key', title: 'الفترة' }, { key: 'purchases', title: 'القيمة' }, { key: 'invoices', title: 'الفواتير' }], rows: p.series },
+          { name: 'حسب المورد', columns: [{ key: 'name', title: 'المورد' }, { key: 'purchases', title: 'القيمة' }, { key: 'invoices', title: 'الفواتير' }, { key: 'sharePct', title: 'النسبة %' }], rows: p.bySupplier },
+          { name: 'أعلى الأصناف', columns: [{ key: 'name', title: 'الصنف' }, { key: 'sku', title: 'الكود' }, { key: 'quantity', title: 'الكمية' }, { key: 'purchases', title: 'القيمة' }], rows: p.topItems },
+        ];
+      }
       case 'inventory': {
         const i = await this.inventory(companyId, query);
         return [{ name: 'المخزون', columns: [{ key: 'sku', title: 'الكود' }, { key: 'name', title: 'الصنف' }, { key: 'stock', title: 'الرصيد' }, { key: 'value', title: 'القيمة' }, { key: 'daysSinceSale', title: 'أيام بلا بيع' }, { key: 'daysOfCover', title: 'أيام التغطية' }, { key: 'status', title: 'الحالة' }], rows: i.rows }];

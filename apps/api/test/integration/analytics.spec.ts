@@ -326,6 +326,27 @@ describeIf('analytics layer (integration)', () => {
         }
     });
 
+    it('exports every report a tab offers, purchases included', async () => {
+        // The purchases tab has its own export button; a report missing from the export switch makes
+        // that button answer 400 and download nothing, which no other test would catch.
+        for (const report of ['overview', 'purchases', 'abc', 'collections']) {
+            const xls = await request(http)
+                .get(`/api/analytics/export/${report}?format=xls`)
+                .set('Authorization', `Bearer ${token}`);
+            expect([report, xls.status]).toEqual([report, 200]);
+            expect(String(xls.headers['content-type'])).toContain('excel');
+            const csv = await request(http)
+                .get(`/api/analytics/export/${report}?format=csv`)
+                .set('Authorization', `Bearer ${token}`);
+            expect([report, csv.status]).toEqual([report, 200]);
+            expect(csv.text.length).toBeGreaterThan(20);
+        }
+        const purchasesCsv = await request(http)
+            .get('/api/analytics/export/purchases?format=csv')
+            .set('Authorization', `Bearer ${token}`);
+        expect(purchasesCsv.text).toContain('المشتريات بدون ضريبة');
+    });
+
     it('reports the payment sample count rather than a misleading zero average', async () => {
         const res = await get('/api/analytics/collections?weeks=4', token);
         expect(res.status).toBe(200);
