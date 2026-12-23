@@ -109,9 +109,10 @@ No number on that page is typed by hand.
 
 ## Known limits
 
-- Staging is not offered: the `staging` branch deploys a preview build but has no database of its
-  own, so `apps/web/public/axes.json` records `staging: pending` with that reason instead of pointing
-  at production.
+- Staging carries demo data, not production's. The `staging` branch deploys as a second environment
+  on its own database (its first rows are dated 2026-12-20), which is what `apps/web/public/axes.json`
+  records as `staging: verified`, and its figures therefore differ from the production ones quoted in
+  the case study: 96 out of 100 over 435 records against 97 over 324 at the last check.
 - On the hosted deployment the cache is `MemoryCache` (per instance) unless a `REDIS_URL` is provided.
 - The hosted copy runs on Vercel's serverless functions, so the invoice PDF (headless Chrome through
   `puppeteer-core`) needs `CHROME_PATH` to point at a binary the function can run; the Docker image

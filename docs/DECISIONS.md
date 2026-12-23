@@ -115,8 +115,12 @@ answerable months later, after the log files have rotated.
 
 ## Limits of the free tier
 
-- **Staging.** The `staging` branch builds, but it has no database of its own, so it is not offered as
-  a second deployment. `apps/web/public/axes.json` records this as `staging: pending` with the reason.
+- **Staging.** The `staging` branch deploys as a second environment on its own database, separate
+  from production's, so a change can be looked at before it reaches `main`; its earliest rows are
+  dated 2026-12-20. `apps/web/public/axes.json` records it as `staging: verified`. What it does not
+  carry is production's data: it holds its own demo seed, so its numbers are its own (96 out of 100
+  over 435 records against production's 97 over 324, read on 2026-12-23). The cost is a second
+  serverless deployment and a second database on the same free tier.
 - **Backups.** The hosted database has no managed backup on the free plan. The story is
   `scripts/backup.sh` (a `pg_dump` kept for 14 days), `scripts/restore.sh`, and the drill in CI that
   dumps, restores into a scratch database and compares row counts table by table.

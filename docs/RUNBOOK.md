@@ -67,7 +67,8 @@ The CI job runs these against Postgres 16 and Redis 7 service containers, then
 
 - **Hosted:** push to `main`. GitHub Actions runs the pipeline; Vercel builds the same commit. The
   status file is committed by CI after the pipeline passes, and the deployment that follows carries
-  those numbers. `staging` builds too, but has no database of its own (see `docs/DECISIONS.md`).
+  those numbers. `staging` builds too, as a second deployment on its own database, separate from
+  production's, and its `/api/health` names the commit it was built from (see `docs/DECISIONS.md`).
 - **Compose:** `make up`, `make down`, `make reset` (drops the volumes and reseeds), `make logs`,
   `make seed`, `make psql`.
 

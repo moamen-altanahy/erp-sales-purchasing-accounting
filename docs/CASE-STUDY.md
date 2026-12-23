@@ -79,8 +79,12 @@ invoice status, and a quality fix can never touch a posted document.
 | Response time | p95 29.8 ms over 300 requests at concurrency 15, 0 errors | the load test of the run that carried the analytics layer |
 | Backup | dump 186,764 bytes, 10 tables compared, 10 matched | the restore drill of the same run |
 | Security | 4 named tests, listed on the status page | `security.titles` in the generated file |
-| Data quality | 97/100 over 324 records, one real finding: SKU-EDGE-LOSS priced 40 against a cost of 75 | the analytics quality report of the same deployment |
+| Data quality | 97/100 over 324 records in the production database, one real finding: SKU-EDGE-LOSS priced 40 against a cost of 75 | the analytics quality report of the production deployment, read on 23 December 2026 |
 | Late payment | insufficient data: 21 resolved invoices against a 30 minimum, reported as such instead of a model | the analytics collections report |
+
+Staging is a different database with its own demo seed, so its quality screen reads differently by
+design: 96 out of 100 over 435 records at the same check, two findings instead of one. The score is
+recomputed from live rows, so both figures move as the data does.
 
 Coverage is reported as measured, not rounded up: the branches figure is low because the DTO and
 entity classes are mostly declarative and the concurrency paths are covered end to end rather than
@@ -165,8 +169,12 @@ Node 22 ده بيرمي `ERR_HTTP_HEADERS_SENT`، وبيرميه جوه event ha
 | زمن الاستجابة | p95 = 29.8 مللي ثانية على 300 طلب بتزامن 15، صفر أخطاء | اختبار الضغط في التشغيل الذي حمل طبقة التحليل |
 | النسخ الاحتياطي | dump بحجم 186,764 بايت، 10 جداول اتقارنت و10 اتطابقوا | اختبار الاستعادة في نفس التشغيل |
 | الأمان | 4 اختبارات بأسمائها، معروضة على صفحة الحالة | `security.titles` في الملف المولّد |
-| جودة البيانات | 97/100 على 324 سجلاً، ومشكلة حقيقية واحدة: SKU-EDGE-LOSS بسعر 40 مقابل تكلفة 75 | تقرير جودة البيانات في نفس النشر |
+| جودة البيانات | 97/100 على 324 سجلاً في قاعدة الإنتاج، ومشكلة حقيقية واحدة: SKU-EDGE-LOSS بسعر 40 مقابل تكلفة 75 | تقرير جودة البيانات في نشر الإنتاج، مقروء في 23 ديسمبر 2026 |
 | تأخر السداد | بيانات غير كافية: 21 فاتورة محسومة مقابل حد أدنى 30، ويُقال ذلك بدل تقديم نموذج | تقرير التحصيل في نفس النشر |
+
+بيئة staging قاعدة بيانات تانية ببذرة عرض خاصة بيها، فأرقام شاشة الجودة فيها مختلفة بالقصد: 96 من 100
+على 435 سجلاً في نفس الفحص، وبمشكلتين مش واحدة. والدرجة بتتحسب من الصفوف الحية، فالرقمين بيتحركوا مع
+البيانات.
 
 التغطية معروضة زي ما اتقاست مش مقرّبة لفوق: نسبة الـbranches قليلة لأن الـDTOs والـentities أغلبها
 تعريفات، ومسارات التزامن متغطية end-to-end مش سطر بسطر.
