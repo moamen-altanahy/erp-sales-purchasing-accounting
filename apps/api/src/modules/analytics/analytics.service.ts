@@ -506,6 +506,9 @@ export class AnalyticsService implements OnModuleInit {
           paymentSamples: allDays.length,
           averageDaysToPayNote: allDays.length >= 3
             ? `محسوب على ${allDays.length} فاتورة سُددت بالكامل (تاريخ آخر دفعة ناقص تاريخ الفاتورة)`
+              + (round(mean(allDays), 1) === 0
+                ? '. المتوسط صفر لأن كل فاتورة مسددة هنا سُددت في يوم إصدارها، لا لأن الحساب معطّل'
+                : '')
             : allDays.length === 0
               ? 'غير متاح: لا توجد فواتير سُددت بالكامل بعد، فلا توجد عينات لقياس متوسط أيام السداد'
               : `غير متاح: ${allDays.length} فاتورة مسددة فقط، وهي أقل من أن تعطي متوسطاً ذا معنى (الحد ٣)`,
@@ -792,6 +795,10 @@ export class AnalyticsService implements OnModuleInit {
   async rejectFixes(user: User, ids: string[], reason: string) {
     if (!Array.isArray(ids) || !ids.length) throw new BadRequestException('أرسل مقترحاً واحداً على الأقل');
     if (ids.length > 50) throw new BadRequestException('٥٠ مقترحاً كحد أقصى في الطلب الواحد');
+    // A refusal without a written reason is not a decision anyone can review later, so it is refused
+    // here as well as in the DTO: the audit row is the only place this decision survives.
+    const cleanReason = String(reason ?? '').trim();
+    if (cleanReason.length < 3) throw new BadRequestException('اكتب سبب الرفض: قرار بلا سبب لا يُسجَّل في سجل النشاط');
     const report = await this.quality(user.companyId);
     const byId = new Map<string, QualityIssue>();
     for (const issue of report.issues) if (issue.proposalId) byId.set(issue.proposalId, issue);
@@ -805,7 +812,7 @@ export class AnalyticsService implements OnModuleInit {
       }
       await this.core.log(null, user, 'analytics.fix.reject', issue.fix.entity, issue.fix.recordId,
         `رفض إصلاح جودة بيانات: ${issue.fix.recordLabel} · ${issue.fix.entity}.${issue.fix.field}`,
-        { proposalId: id, issueType: issue.type, field: `${issue.fix.entity}.${issue.fix.field}`, before: issue.fix.before, after: issue.fix.after, reason: reason || 'بدون سبب مكتوب' });
+        { proposalId: id, issueType: issue.type, field: `${issue.fix.entity}.${issue.fix.field}`, before: issue.fix.before, after: issue.fix.after, reason: cleanReason });
       rejected.push({ id, label: issue.fix.recordLabel });
     }
     await this.invalidate(user.companyId);

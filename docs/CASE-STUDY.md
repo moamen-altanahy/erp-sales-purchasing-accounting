@@ -66,18 +66,19 @@ margin after discount and returns, late-payment analysis with collection priorit
 forecasts for item demand, sales and cash flow, each measured against a baseline on a time-ordered
 split.
 
-It opens at [/analytics](/analytics) with the public demo account, next to the rest of the app. Two
+It opens at [/analytics](/analytics) on the sign-in screen with the public demo account already filled
+in, next to the rest of the app. Two
 properties make it safe to show: the models never create a journal entry, move stock or change an
 invoice status, and a quality fix can never touch a posted document.
 
-## Numbers, measured
+## Numbers, measured (CI run 51270870334, commit bfbacec)
 
 | Measure | Number | Where it came from |
 | --- | --- | --- |
 | Tests | 236 (119 unit and integration, 117 end-to-end), 0 failed | jest results and the e2e log of the last green run; the live figure is on [/status](/status) |
 | Coverage | 81.69% lines | the coverage summary of the same run; every figure is on [/status](/status) |
-| Response time | p95 29.8 ms over 300 requests at concurrency 15, 0 errors | the load test of the run that carried the analytics layer |
-| Backup | dump 186,764 bytes, 10 tables compared, 10 matched | the restore drill of the same run |
+| Response time | p95 31.9 ms over 300 requests at concurrency 15, 0 errors | the load test of the run that carried the analytics layer |
+| Backup | dump 186,892 bytes, 10 tables compared, 10 matched | the restore drill of the same run |
 | Security | 4 named tests, listed on the status page | `security.titles` in the generated file |
 | Data quality | 97/100 over 324 records in the production database, one real finding: SKU-EDGE-LOSS priced 40 against a cost of 75 | the analytics quality report of the production deployment, read on 23 December 2026 |
 | Late payment | insufficient data: 21 resolved invoices against a 30 minimum, reported as such instead of a model | the analytics collections report |
@@ -157,17 +158,17 @@ Node 22 ده بيرمي `ERR_HTTP_HEADERS_SENT`، وبيرميه جوه event ha
 وتقسيم RFM للعملاء، وهامش حقيقي بعد الخصم والمرتجع، وتحليل تأخر السداد وأولويات التحصيل، وتوقّعات
 أسبوعية لطلب الأصناف والمبيعات والتدفق النقدي، وكل نموذج مقارن بخط أساس ومقاس على بيانات لم يرها.
 
-تفتح على [/analytics](/analytics) بحساب العرض العام، بجانب باقي النظام. وخاصيتان تجعلان عرضها آمناً:
+تفتح على [/analytics](/analytics) على شاشة الدخول وحساب العرض العام مكتوب فيها بالفعل، بجانب باقي النظام. وخاصيتان تجعلان عرضها آمناً:
 النماذج لا تُنشئ قيداً ولا تحرّك مخزوناً ولا تغيّر حالة فاتورة، وإصلاح جودة البيانات لا يلمس مستنداً مرحّلاً.
 
-## الأرقام، مقاسة
+## الأرقام، مقاسة (تشغيل CI رقم 51270870334، الالتزام bfbacec)
 
 | المقياس | الرقم | مصدره |
 | --- | --- | --- |
 | الاختبارات | 236 (119 وحدة وتكامل، 117 شامل)، صفر فاشل | نتائج jest وسجل الـe2e في آخر تشغيل ناجح؛ الرقم الحيّ على [/status](/status) |
 | التغطية | 81.69% سطور | ملخص التغطية لنفس التشغيل، وكل رقم على [/status](/status) |
-| زمن الاستجابة | p95 = 29.8 مللي ثانية على 300 طلب بتزامن 15، صفر أخطاء | اختبار الضغط في التشغيل الذي حمل طبقة التحليل |
-| النسخ الاحتياطي | dump بحجم 186,764 بايت، 10 جداول اتقارنت و10 اتطابقوا | اختبار الاستعادة في نفس التشغيل |
+| زمن الاستجابة | p95 = 31.9 مللي ثانية على 300 طلب بتزامن 15، صفر أخطاء | اختبار الضغط في التشغيل الذي حمل طبقة التحليل |
+| النسخ الاحتياطي | dump بحجم 186,892 بايت، 10 جداول اتقارنت و10 اتطابقوا | اختبار الاستعادة في نفس التشغيل |
 | الأمان | 4 اختبارات بأسمائها، معروضة على صفحة الحالة | `security.titles` في الملف المولّد |
 | جودة البيانات | 97/100 على 324 سجلاً في قاعدة الإنتاج، ومشكلة حقيقية واحدة: SKU-EDGE-LOSS بسعر 40 مقابل تكلفة 75 | تقرير جودة البيانات في نشر الإنتاج، مقروء في 23 ديسمبر 2026 |
 | تأخر السداد | بيانات غير كافية: 21 فاتورة محسومة مقابل حد أدنى 30، ويُقال ذلك بدل تقديم نموذج | تقرير التحصيل في نفس النشر |

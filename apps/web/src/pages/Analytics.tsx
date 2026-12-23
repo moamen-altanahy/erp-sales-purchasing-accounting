@@ -60,6 +60,9 @@ export default function Analytics() {
     const [to, setTo] = useState(today());
     const [grain, setGrain] = useState('week');
     const [applying, setApplying] = useState(false);
+    // A refusal is a decision with a reason, so the reason is typed by the person making it instead
+    // of being a constant string the audit log repeats for every refusal.
+    const [rejecting, setRejecting] = useState<{ id: string; label: string; reason: string } | null>(null);
     const finance = can('reports.finance');
 
     const params = { from, to };
@@ -104,12 +107,20 @@ export default function Analytics() {
         }
     };
 
-    const rejectFix = async (id: string, label: string) => {
-        if (!window.confirm(`رفض إصلاح «${label}»؟ لن يتغير أي شيء في البيانات، وسيُسجَّل قرارك في سجل النشاط.`)) return;
+    const startReject = (id: string, label: string) => setRejecting({ id, label, reason: '' });
+
+    const confirmReject = async () => {
+        if (!rejecting) return;
+        const reason = rejecting.reason.trim();
+        if (reason.length < 3) {
+            toast.error('اكتب سبباً للرفض أولاً: سطر واحد يكفي، ويُسجَّل في سجل النشاط مع اسمك ووقت القرار');
+            return;
+        }
         setApplying(true);
         try {
-            const result = await api.post('/analytics/quality/reject', { proposalIds: [id], reason: 'رفض من شاشة جودة البيانات' });
+            const result = await api.post('/analytics/quality/reject', { proposalIds: [rejecting.id], reason });
             toast.success(`سُجّل الرفض (${result.rejectedCount}) ولن يُعرض الإصلاح مرة أخرى ما لم تتغير القيمة`);
+            setRejecting(null);
             await quality.refetch();
         } catch (error: any) {
             toast.error(error.message || 'تعذر تسجيل الرفض');
@@ -306,7 +317,7 @@ export default function Analytics() {
                                                     <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => applyFixes([issue.proposalId])}>
                                                         اعتمد الإصلاح
                                                     </button>
-                                                    <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => rejectFix(issue.proposalId, issue.fix?.recordLabel || issue.title)}>
+                                                    <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => startReject(issue.proposalId, issue.fix?.recordLabel || issue.title)}>
                                                         رفض
                                                     </button>
                                                 </div>
@@ -314,6 +325,27 @@ export default function Analytics() {
                                                 <span className="text-xs text-slate-400">مراجعة بشرية: لا يُعدَّل تلقائياً</span>
                                             )}
                                         </div>
+                                        {issue.fixable && rejecting?.id === issue.proposalId && (
+                                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-slate-700">
+                                                <div className="mb-1 font-medium">رفض إصلاح «{rejecting.label}»: لن يتغير أي شيء في البيانات، وسيُسجَّل قرارك وسببه في سجل النشاط.</div>
+                                                <textarea
+                                                    className="input min-h-[64px] w-full"
+                                                    placeholder="سبب الرفض، سطر واحد يكفي"
+                                                    value={rejecting.reason}
+                                                    maxLength={300}
+                                                    onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })}
+                                                />
+                                                <div className="mt-2 flex items-center gap-2">
+                                                    <button className="btn-secondary" disabled={applying} onClick={confirmReject}>
+                                                        تأكيد الرفض
+                                                    </button>
+                                                    <button className="btn-secondary" disabled={applying} onClick={() => setRejecting(null)}>
+                                                        إلغاء
+                                                    </button>
+                                                    <span className="text-slate-500">السبب مطلوب: ٣ أحرف على الأقل</span>
+                                                </div>
+                                            </div>
+                                        )}
                                         {issue.fixable && (
                                             <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">
                                                 <div>
@@ -526,7 +558,7 @@ export default function Analytics() {
                                                 { key: 'name', title: 'الصنف' },
                                                 { key: 'stock', title: 'الرصيد', render: (r: any) => number(r.stock, 0) },
                                                 { key: 'value', title: 'القيمة', render: (r: any) => money(r.value) },
-                                                { key: 'daysSinceSale', title: 'أيام بلا بيع' },
+                                                { key: 'daysSinceSale', title: 'أيام بلا بيع', render: (r: any) => (r.daysSinceSale === null || r.daysSinceSale === undefined ? 'لم يُبع منذ بداية البيانات' : number(r.daysSinceSale, 0)) },
                                             ]}
                                         />
                                     )}

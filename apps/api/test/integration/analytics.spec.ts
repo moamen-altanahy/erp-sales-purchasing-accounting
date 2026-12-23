@@ -278,6 +278,46 @@ describeIf('analytics layer (integration)', () => {
         expect(row.category).toBe('');
     });
 
+    it('refuses a refusal with no written reason, and keeps the reason that was written', async () => {
+        const [product] = await ds.query(
+            `INSERT INTO products (company_id, sku, name, category, unit, price, cost, stock_qty, reorder_level, tax_rate)
+             VALUES ($1, 'SKU-DQ-NOREASON', 'صنف بلا سبب رفض', '', 'قطعة', 100, 60, 0, 5, 14) RETURNING id`,
+            [nileCompanyId],
+        );
+        const report = await get('/api/analytics/quality');
+        const issue = report.body.data.issues.find((i: any) => i.type === 'product_missing_category' && i.records.some((r: any) => r.id === product.id));
+        expect(issue).toBeTruthy();
+
+        const missing = await request(http)
+            .post('/api/analytics/quality/reject')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ proposalIds: [issue.proposalId] });
+        expect(missing.status).toBe(400);
+
+        // Whitespace passes a length check but is not a reason, so the service trims before it writes.
+        const blank = await request(http)
+            .post('/api/analytics/quality/reject')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ proposalIds: [issue.proposalId], reason: '   ' });
+        expect(blank.status).toBe(400);
+
+        const still = await get('/api/analytics/quality');
+        expect(still.body.data.issues.find((i: any) => i.proposalId === issue.proposalId).rejected).toBe(false);
+
+        const withReason = await request(http)
+            .post('/api/analytics/quality/reject')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ proposalIds: [issue.proposalId], reason: 'التصنيف يحدده المورد لا فريق المخزون' });
+        expect(withReason.status).toBe(201);
+
+        const audit = await ds.query(
+            `SELECT user_name, meta->>'reason' AS reason FROM activity_logs WHERE action = 'analytics.fix.reject' AND meta->>'proposalId' = $1 ORDER BY created_at DESC LIMIT 1`,
+            [issue.proposalId],
+        );
+        expect(audit[0].reason).toBe('التصنيف يحدده المورد لا فريق المخزون');
+        expect(audit[0].user_name).toBeTruthy();
+    });
+
     it('gives a reason instead of a fix for an issue that has no safe automatic repair', async () => {
         const report = await get('/api/analytics/quality');
         for (const issue of report.body.data.issues.filter((i: any) => !i.fixable)) {
@@ -297,6 +337,8 @@ describeIf('analytics layer (integration)', () => {
         } else {
             expect(typeof s.averageDaysToPay).toBe('number');
             expect(s.averageDaysToPayNote).toContain('فاتورة');
+            // A zero that is real is stated as real, with its cause, or a reader reads it as broken.
+            if (s.averageDaysToPay === 0) expect(s.averageDaysToPayNote).toContain('صفر لأن');
         }
     });
 

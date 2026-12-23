@@ -75,6 +75,9 @@ const status = {
     load: {
         p95Ms: load?.p95Ms ?? null,
         requests: load?.requests ?? 0,
+        // The load test records its own concurrency; dropping it here made the status page claim
+        // "concurrency 0" for a run that used 15.
+        concurrency: load?.concurrency ?? 0,
         errors: load?.errors ?? 0,
     },
     drill: drill

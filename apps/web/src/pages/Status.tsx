@@ -11,7 +11,7 @@ type Status = {
         runUrl: string | null;
         tests: { total: number; passed: number; failed: number; unit: number; integration: number; e2e: number };
         coverage: { statements: number; branches: number; functions: number; lines: number };
-        load: { p95Ms: number | null; requests: number; errors: number };
+        load: { p95Ms: number | null; requests: number; concurrency?: number; errors: number };
         drill: { ok: boolean; dumpBytes: number; tablesCompared: number; tablesMatched: number } | null;
         staging: { url: string | null; healthUrl: string | null; checkedAt: string | null };
         security?: { proven: boolean; tests: number; titles: string[] };
@@ -107,7 +107,7 @@ export default function Status() {
         },
         {
             title: '٦. الأداء المقاس',
-            value: ci.load?.p95Ms ? `p95 ${ci.load.p95Ms} ms على ${ci.load.requests} طلب · أخطاء ${ci.load.errors}` : null,
+            value: ci.load?.p95Ms ? `p95 ${ci.load.p95Ms} ms على ${ci.load.requests} طلب · تزامن ${ci.load.concurrency ?? 0} · أخطاء ${ci.load.errors}` : null,
             detail: latency !== null ? `قياس مباشر الآن: ${latency} ms · قاعدة البيانات ${live.db.ms} ms` : undefined,
             link: ci.evidence.performance,
             pending: 'لم يُشغَّل اختبار الحمل بعد.',

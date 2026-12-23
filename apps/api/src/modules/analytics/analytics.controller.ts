@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsOptional, IsString, ArrayMaxSize } from 'class-validator';
+import { IsArray, IsOptional, IsString, ArrayMaxSize, MinLength, MaxLength } from 'class-validator';
 import { Response } from 'express';
 import { AnalyticsService } from './analytics.service';
 import { CurrentUser, AuthUser } from '../../common/decorators/current-user.decorator';
@@ -15,6 +15,8 @@ class RejectFixesDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(3, { message: 'اكتب سبب الرفض: قرار بلا سبب لا يُسجَّل في سجل النشاط' })
+  @MaxLength(300, { message: 'سبب الرفض ٣٠٠ حرف كحد أقصى' })
   reason?: string;
 }
 

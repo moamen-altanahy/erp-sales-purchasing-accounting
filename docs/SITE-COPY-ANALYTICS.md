@@ -14,7 +14,7 @@
 ومخزون وتحصيل، وتصنيف ABC وRFM وتحليل تأخر السداد، وتوقّعات أسبوعية للطلب والمبيعات والتدفق النقدي —
 كل نموذج مقارن بخط أساس ومقاس على بيانات لم يرها.
 
-**زر:** جرّب التحليل مباشرة → `/analytics` (يفتح بحساب العرض العام بجانب باقي النظام)
+**زر:** جرّب التحليل مباشرة → `/analytics` (يوصل على شاشة الدخول وحساب العرض العام مكتوب فيها، بجانب باقي النظام)
 
 **سطر أمان:** النماذج لا تُنشئ قيداً ولا تحرّك مخزوناً ولا تغيّر حالة فاتورة، وإصلاح جودة البيانات لا
 يلمس مستنداً مرحّلاً.
@@ -28,7 +28,7 @@ read-only analytics layer on top: 30 data-quality checks with approved repairs, 
 purchases, profitability, inventory and collections, ABC and RFM and late-payment analysis, and weekly
 forecasts for demand, sales and cash flow - each model measured against a baseline on data it never saw.
 
-**Button:** Open the analytics → `/analytics` (it opens with the public demo account, beside the rest of the app)
+**Button:** Open the analytics → `/analytics` (it lands on the sign-in screen with the demo account filled in, beside the rest of the app)
 
 **Safety line:** The models never create a journal entry, move stock or change an invoice status, and a
 data-quality repair can never touch a posted document.

@@ -128,7 +128,7 @@ fetch('/api/health').then(function(r){return r.json();}).catch(function(){return
 
   box.appendChild(section(5,'Performance: indexes, cache, a measured response',
       (l.p95Ms!=null? 'p95 '+l.p95Ms+' ms':'not measured yet'),
-      l.p95Ms!=null ? ((l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors · dashboards cached in Redis · indexes on the columns the reports filter by') : 'the load test has not run yet',
+      l.p95Ms!=null ? ((l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors · dashboards cached (Redis when REDIS_URL is set, the per-instance cache on the hosted copy) · indexes on the columns the reports filter by') : 'the load test has not run yet',
       ci.runUrl?{href:ci.runUrl,text:'the CI run '+ci.runId}:{text:'pending'}, l.p95Ms!=null));
 
   var mon = ax.monitoring || {};

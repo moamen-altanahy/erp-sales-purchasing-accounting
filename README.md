@@ -70,8 +70,8 @@ ABC / RFM / true margin / anomaly detection, and interpretable models (demand, s
 expected collections, late-payment probability) each measured against a baseline on a time-ordered
 split.
 
-- The screen is at `/analytics` (it opens with the public demo account, `admin@erp.local` /
-  `Admin@123` on the seeded demo), and it has its own tab for purchases and inventory, a sales
+- The screen is at `/analytics` (it opens on the sign-in screen with the public demo account already
+  filled in, `admin@erp.local` / `Admin@123` on the seeded demo), and it has its own tab for purchases and inventory, a sales
   forecast beside the demand and cash-flow forecasts, and an approve/reject control on every proposed
   data fix.
 - Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
@@ -82,9 +82,10 @@ split.
   deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
   test data and says so.
 - Measured on the `staging` branch at `5ef93d7` (CI run
-  [51250977878](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51250977878)):
+  [51270870334](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51270870334)):
   119 Jest tests and 117 e2e assertions green, 236 recorded in total, line coverage 81.69% (77.14%
-  before the branch), load test p95 29.8 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
+  before the branch), load test p95 31.9 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
+  p95 and the dump size move a little from run to run; the live figures are on `/status`.
   The p95 is the health route, not the analytics routes; analytics latency has not been measured on
   its own yet.
 
