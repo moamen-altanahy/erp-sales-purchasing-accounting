@@ -86,8 +86,10 @@ split.
   119 Jest tests and 117 e2e assertions green, 236 recorded in total, line coverage 81.69% (77.14%
   before the branch), load test p95 31.9 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
   p95 and the dump size move a little from run to run; the live figures are on `/status`.
-  The p95 is the health route, not the analytics routes; analytics latency has not been measured on
-  its own yet.
+  The p95 is the health route, not the analytics routes. The analytics routes were measured
+  separately on staging, 20 authenticated requests each: p95 172 ms for purchases, 169 ms for the
+  sales forecast, 176 ms for inventory, 231 ms for the overview and 185 ms for quality, from a client
+  outside the function region, so they are an upper bound.
 
 ## 3. What the system does
 
