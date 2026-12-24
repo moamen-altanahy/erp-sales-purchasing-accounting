@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 
 export default function Login() {
     const { user, login } = useAuth();
-    const [email, setEmail] = useState('admin@erp.local');
+    const [email, setEmail] = useState('demo.viewer@erp.local');
 
     const [password, setPassword] = useState('Admin@123');
     const [loading, setLoading] = useState(false);
@@ -73,7 +73,7 @@ export default function Login() {
                 </button>
 
                 <div className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                     حساب المدير: admin@erp.local
+                     حساب تجريبي للقراءة فقط: demo.viewer@erp.local
                      <br />
 
                      كلمة المرور: Admin@123
