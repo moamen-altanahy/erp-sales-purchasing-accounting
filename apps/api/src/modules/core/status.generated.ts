@@ -4,11 +4,12 @@
  */
 export const STATUS = {
     "generated": true,
-    "generatedAt": "2026-12-24T05:34:48.997Z",
-    "commit": "7fc556bbfba4b8ba9ff3813b7c3aabcff8f3d2d9",
-    "branch": "staging",
-    "runId": "51518760511",
-    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51518760511",
+    "generatedAt": "2026-12-24T10:44:05.806Z",
+    "commit": "0c744160415cd4ed406b76cf4f877ed7248c86ce",
+    "branch": "main",
+    "runId": "51568089022",
+    "runUrl": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022",
+    "dispatched": true,
     "tests": {
         "unit": 74,
         "integration": 48,
@@ -24,38 +25,39 @@ export const STATUS = {
         "lines": 81.75
     },
     "load": {
-        "p95Ms": 20.4,
+        "p95Ms": 34.1,
         "requests": 300,
         "concurrency": 15,
         "errors": 0
     },
     "drill": {
         "ok": true,
-        "dumpBytes": 187015,
+        "dumpBytes": 187270,
         "tablesCompared": 10,
-        "tablesMatched": 10
+        "tablesMatched": 10,
+        "warning": "Command failed: pg_restore -d restore_drill_1798109044414 --no-owner /tmp/drill-jjwhoj/backup.dump | pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter \"transaction_timeout\" | Command was: SET transaction_timeout = 0; | pg_restore: warning: errors ignored on restore: 1"
     },
     "staging": {
         "url": "https://erp-staging-xi.vercel.app",
         "healthUrl": "https://erp-staging-xi.vercel.app/api/health",
-        "checkedAt": "2026-12-24T05:34:48.997Z"
+        "checkedAt": "2026-12-24T10:44:05.806Z"
     },
     "security": {
         "proven": true,
         "tests": 4,
         "titles": [
+            "security: a normal user cannot read the audit log",
             "security: refuses a record that belongs to another company",
-            "security: writes an audit row with who, what, which record, ip and request id",
             "security: the audit log cannot be written or edited through the API",
-            "security: a normal user cannot read the audit log"
+            "security: writes an audit row with who, what, which record, ip and request id"
         ]
     },
     "evidence": {
-        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51518760511",
-        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51518760511",
-        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51518760511",
+        "tests": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022",
+        "coverage": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022",
+        "ci": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022",
         "security": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/common/middleware/request-context.middleware.ts",
-        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51518760511",
+        "performance": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022",
         "monitoring": "https://erp-accounting-two.vercel.app/api/health",
         "docs": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/tree/main/docs",
         "seed": "https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/blob/main/apps/api/src/seed/edge-cases.ts"
