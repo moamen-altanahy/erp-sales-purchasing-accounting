@@ -23,13 +23,39 @@ import { Loading, PageHeader, Badge } from '../components/ui';
 import { DataTable } from '../components/DataTable';
 
 export default function Dashboard() {
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
         queryKey: ['dashboard'],
         queryFn: () => api.get('/reports/dashboard'),
 
     });
 
     if (isLoading) return <Loading />;
+
+    // A failed load used to fall through to the cards below, which then read 0.00 and looked like a
+    // company with no trading history. Say what happened instead, and give the visitor a way back.
+    if (isError || !data) {
+        const message = String((error as Error)?.message || '');
+        const busy = message.includes('Too Many Requests') || message.includes('429');
+        return (
+            <>
+                <PageHeader title="لوحة التحكم" description="ملخص الأداء المالي والمبيعات" />
+                <div className="card space-y-3 text-center">
+                    <AlertTriangle className="mx-auto h-8 w-8 text-amber-500" />
+                    <p className="font-semibold">
+                        {busy ? 'الخادم مشغول الآن، لم تُحمّل الأرقام' : 'تعذر تحميل أرقام اللوحة'}
+                    </p>
+                    <p className="text-sm text-slate-500" dir="auto">
+                        {busy
+                            ? 'طلبات كثيرة في وقت واحد من نفس الشبكة. انتظر لحظة ثم أعد المحاولة.'
+                            : message || 'لم يصل رد من الخادم.'}
+                    </p>
+                    <button className="btn" onClick={() => refetch()} disabled={isFetching}>
+                        {isFetching ? 'جارٍ إعادة المحاولة…' : 'إعادة المحاولة'}
+                    </button>
+                </div>
+            </>
+        );
+    }
 
     const cards = [
         {
