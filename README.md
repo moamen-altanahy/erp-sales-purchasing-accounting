@@ -77,7 +77,8 @@ split.
 - Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
   at `GET /api/analytics/catalog`.
 - Nothing in this layer writes to an invoice, a journal entry or stock. Reads are gated by
-  `reports.sales` / `inventory.read`, approvals by `reports.finance`.
+  `reports.sales` / `inventory.read`, the financial statements by `reports.finance`, and approvals by
+  `reports.approve`, so reading the finance screens never carries the right to change anything.
 - An eighteen-month, documented test history (weekly seasonality, monthly season, trend, four
   deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
   test data and says so.

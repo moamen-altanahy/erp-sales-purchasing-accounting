@@ -24,6 +24,7 @@ describeIf('analytics layer (integration)', () => {
     let token: string;
     let salesToken: string;
     let visitorToken: string;
+    let noReportToken: string;
     let alexToken: string;
     let nileCompanyId: string;
     let alexCompanyId: string;
@@ -53,6 +54,9 @@ describeIf('analytics layer (integration)', () => {
         salesToken = await login('nile.sales@erp.local');
         alexToken = await login('alex.manager@erp.local');
         visitorToken = await login('demo.viewer@erp.local');
+        // A real account whose role has no reporting permission: the 403 proof must not depend
+        // on the demo visitor, which is now meant to read analytics.
+        noReportToken = await login('start.manager@erp.local');
         // The company ids come from the database, not from an endpoint: the assertion "this token
         // sees only its own company" must not depend on the endpoint under test.
         const [nileRow] = await ds.query(`SELECT id FROM companies WHERE name LIKE '%النيل%' ORDER BY created_at LIMIT 1`);
@@ -105,10 +109,47 @@ describeIf('analytics layer (integration)', () => {
     });
 
     it('refuses a user who has no reporting permission with 403, and allows a sales rep', async () => {
-        const refused = await get('/api/analytics/overview', visitorToken);
+        const refused = await get('/api/analytics/overview', noReportToken);
         expect(refused.status).toBe(403);
+        expect(String(refused.body?.message || '')).toContain('reports.sales');
         const allowed = await get('/api/analytics/overview', salesToken);
         expect(allowed.status).toBe(200);
+    });
+
+    it('lets the read-only demo visitor read the analytics layer and never approve or reject a fix', async () => {
+        // What a visitor is for: seeing the real numbers on the screens the demo exists to show.
+        for (const path of [
+            '/api/analytics/overview',
+            '/api/analytics/purchases',
+            '/api/analytics/inventory',
+            // reading the financial statements is part of what a visitor is shown
+            '/api/analytics/collections',
+            '/api/reports/profit-loss',
+        ]) {
+            const res = await get(path, visitorToken);
+            expect(res.status).toBe(200);
+        }
+        // What a visitor must never be able to do: change anything. Both approval paths stay behind
+        // reports.finance, which the visitor role does not hold.
+        const approve = await request(http)
+            .post('/api/analytics/quality/apply')
+            .set('Authorization', `Bearer ${visitorToken}`)
+            .send({ proposalIds: ['fix:product_missing_category:00000000-0000-0000-0000-000000000000:category'] });
+        expect(approve.status).toBe(403);
+        const reject = await request(http)
+            .post('/api/analytics/quality/reject')
+            .set('Authorization', `Bearer ${visitorToken}`)
+            .send({ proposalIds: ['fix:product_missing_category:00000000-0000-0000-0000-000000000000:category'], reason: 'x' });
+        expect(reject.status).toBe(403);
+        // Read-only means read-only: a write is refused, and so is an admin surface. The visitor sees
+        // the business screens and never the user list or the activity log.
+        const write = await request(http)
+            .post('/api/customers')
+            .set('Authorization', `Bearer ${visitorToken}`)
+            .send({ name: 'عميل من حساب العرض' });
+        expect(write.status).toBe(403);
+        expect((await get('/api/users', visitorToken)).status).toBe(403);
+        expect((await get('/api/activity', visitorToken)).status).toBe(403);
     });
 
     it('serves the metric catalogue with a source and a formula for every metric', async () => {
@@ -249,7 +290,7 @@ describeIf('analytics layer (integration)', () => {
             [nileCompanyId],
         );
         expect(Math.round(nile.body.data.totals.purchases * 100)).toBe(Math.round(Number(nileRow.net) * 100));
-        expect((await get('/api/analytics/purchases', visitorToken)).status).toBe(403);
+        expect((await get('/api/analytics/purchases', visitorToken)).status).toBe(200);
     });
 
     it('forecasts sales with a baseline and a leakage check, or says why it cannot', async () => {

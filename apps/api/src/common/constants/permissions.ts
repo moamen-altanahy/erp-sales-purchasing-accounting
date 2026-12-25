@@ -28,6 +28,10 @@ export const PERMISSIONS = {
      ENTRIES_POST: 'entries.post',
      REPORTS_SALES: 'reports.sales',
      REPORTS_FINANCE: 'reports.finance',
+     // Approving a proposed data fix is a write, so it is not the same thing as reading the finance
+     // reports. Splitting them lets a demo account read the financial statements without also being
+     // able to approve anything.
+     REPORTS_APPROVE: 'reports.approve',
      DASHBOARD_VIEW: 'dashboard.view',
   SUPPLIERS_READ: 'suppliers.read',
   SUPPLIERS_WRITE: 'suppliers.write',
@@ -63,6 +67,7 @@ export const ROLE_TEMPLATES: Record<string, string[]> = {
 
           PERMISSIONS.ENTRIES_POST,
           PERMISSIONS.REPORTS_FINANCE,
+          PERMISSIONS.REPORTS_APPROVE,
         PERMISSIONS.SUPPLIERS_READ, PERMISSIONS.SUPPLIERS_WRITE,
         PERMISSIONS.PURCHASES_READ, PERMISSIONS.PURCHASES_WRITE, PERMISSIONS.PURCHASES_POST,
         PERMISSIONS.RETURNS_READ, PERMISSIONS.RETURNS_WRITE, PERMISSIONS.INVENTORY_READ,

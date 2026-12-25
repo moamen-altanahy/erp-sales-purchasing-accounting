@@ -14,11 +14,77 @@ import { InventoryService } from '../modules/inventory/inventory.service';
 const KEY = 'edge-cases-v1';
 
 /**
+ * The demo visitor is read-only, but it has to be able to open the screens the demo exists to show.
+ * It reads the analytics layer, including the financial statements, and writes nothing: approvals stay
+ * behind reports.approve, which this role never holds. Kept as one list so the role a fresh database gets and the role an existing
+ * database is brought up to can never drift apart.
+ */
+const VISITOR_PERMISSIONS = [
+    'dashboard.view',
+    // every business surface, read only
+    'customers.read',
+    'suppliers.read',
+    'products.read',
+    'invoices.read',
+    'purchases.read',
+    'returns.read',
+    'payments.read',
+    'inventory.read',
+    'accounts.read',
+    'entries.read',
+    'reports.sales',
+    // reading the financial statements, but never approving anything: see reports.approve below
+    'reports.finance',
+];
+// Deliberately absent: every *.write, invoices.post, purchases.post, entries.post, reports.approve,
+// backup.manage, and the admin surfaces (companies.read, users.read, roles.read, audit.read). A
+// visitor reads the system, including the financial statements; it never changes anything, never
+// approves a fix, and never sees who else uses it.
+
+/**
+ * Brings an existing database's visitor role up to VISITOR_PERMISSIONS. The edge-case seed itself
+ * only ever runs once, so without this a deployed database would keep the old role forever and the
+ * demo would stay shut. Idempotent: it adds what is missing and never removes what is there.
+ */
+async function ensureVisitorRole(ds: DataSource, logger: Logger) {
+    // Approving a fix moved from reports.finance to reports.approve, so every existing role that could
+    // approve before must keep that ability. The visitor is skipped: it never had it, and it must not
+    // gain it by this backfill.
+    const financeRoles = await ds.query(
+        `SELECT id, name, permissions FROM roles WHERE permissions LIKE '%reports.finance%' AND name <> 'visitor'`,
+    );
+    for (const role of financeRoles) {
+        const perms = String(role.permissions || '').split(',').map((s: string) => s.trim()).filter(Boolean);
+        if (perms.includes('reports.approve')) continue;
+        await ds.query(`UPDATE roles SET permissions = $1 WHERE id = $2`, [[...perms, 'reports.approve'].join(','), role.id]);
+        logger.log(`role "${role.name}": added reports.approve`);
+    }
+
+    const rows = await ds.query(
+        `SELECT r.id, r.permissions FROM roles r JOIN companies c ON c.id = r.company_id
+         WHERE r.name = 'visitor' AND c.name LIKE '%النيل%' LIMIT 1`,
+    );
+    if (!rows.length) return;
+    const current = String(rows[0].permissions || '')
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+    const missing = VISITOR_PERMISSIONS.filter((p) => !current.includes(p));
+    if (!missing.length) return;
+    await ds.query(`UPDATE roles SET permissions = $1 WHERE id = $2`, [[...current, ...missing].join(','), rows[0].id]);
+    logger.log(`visitor role: added ${missing.join(', ')}`);
+}
+
+/**
  * The ugly cases a client should be able to find: a company with nothing in it, a product with no
  * stock, a product sold below cost, a customer at the credit limit, an overdue invoice, a draft, a
  * cancelled one, and a payment the system has to refuse.
  */
 export async function seedEdgeCases(app: INestApplicationContext, ds: DataSource, logger: Logger) {
+    // Runs every boot, before the one-time guard: an already seeded database still has to pick up a
+    // change to what the demo account may read.
+    await ensureVisitorRole(ds, logger);
+
     const done = await ds.query(`SELECT 1 FROM seed_state WHERE key = $1`, [KEY]);
     if (done.length) return;
 
@@ -56,10 +122,10 @@ export async function seedEdgeCases(app: INestApplicationContext, ds: DataSource
             } as any));
             await inventory.move(m, { companyId: nile.id, productId: low.id, qty: 3, unitCost: 700, type: 'opening', refType: 'product', refId: low.id, date: day(200), note: 'رصيد افتتاحي' });
 
-            // 2b. A read-only demo account the guided demo signs in as, so a visitor watches a real
-            // refusal instead of reading about it.
+            // 2b. The read-only demo account the sign-in page prefills. It reads the analytics layer
+            // and writes nothing: a visitor sees real numbers, and every approval is still refused.
             const visitorRole = await m.save(Role, m.create(Role, {
-                companyId: nile.id, name: 'visitor', permissions: ['dashboard.view'], isSystem: false,
+                companyId: nile.id, name: 'visitor', permissions: VISITOR_PERMISSIONS, isSystem: false,
             } as any));
             const hash = (await m.query("SELECT password_hash FROM users WHERE email = 'admin@erp.local'"))[0].password_hash;
             await m.save(User, m.create(User, {
