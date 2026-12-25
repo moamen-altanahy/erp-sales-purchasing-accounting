@@ -149,7 +149,7 @@ describeIf('analytics layer (integration)', () => {
             .send({ name: 'عميل من حساب العرض' });
         expect(write.status).toBe(403);
         expect((await get('/api/users', visitorToken)).status).toBe(403);
-        expect((await get('/api/activity', visitorToken)).status).toBe(403);
+        expect((await get('/api/activity-logs', visitorToken)).status).toBe(403);
     });
 
     it('serves the metric catalogue with a source and a formula for every metric', async () => {
