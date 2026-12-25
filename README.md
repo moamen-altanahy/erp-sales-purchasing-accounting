@@ -81,15 +81,20 @@ split.
 - An eighteen-month, documented test history (weekly seasonality, monthly season, trend, four
   deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
   test data and says so.
-- Measured on the `staging` branch at `5ef93d7` (CI run
-  [51270870334](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51270870334)):
-  119 Jest tests and 117 e2e assertions green, 236 recorded in total, line coverage 81.69% (77.14%
-  before the branch), load test p95 31.9 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
-  p95 and the dump size move a little from run to run; the live figures are on `/status`.
+- Measured on `main` at `0c74416` (CI run
+  [51568089022](https://github.com/moamen-altanahy/erp-sales-purchasing-accounting/actions/runs/51568089022),
+  dispatched by hand on `main` rather than started by a push):
+  122 Jest tests and 117 e2e assertions green, 239 recorded in total, line coverage 81.75% (77.14%
+  before the branch), load test p95 34.1 ms on `/api/health` (300 requests, concurrency 15, 0 errors).
+  p95 and the dump size move a little from run to run; the live figures are on `/status`. The restore
+  drill of that run matched all ten tables; `pg_restore` also printed one warning it ignored, an
+  unrecognised `transaction_timeout` parameter because the client is pg_dump 14 and the server is 17.
+  It is in the run output and on `/status`, not written out of the record.
   The p95 is the health route, not the analytics routes. The analytics routes were measured
-  separately on staging, 20 authenticated requests each: p95 172 ms for purchases, 169 ms for the
-  sales forecast, 176 ms for inventory, 231 ms for the overview and 185 ms for quality, from a client
-  outside the function region, so they are an upper bound.
+  separately on 23 December 2026, when staging served `bfbacec`: 20 authenticated requests each,
+  p95 172 ms for purchases, 169 ms for the sales forecast, 176 ms for inventory, 231 ms for the
+  overview and 185 ms for quality, from a client outside the function region, so they are an upper
+  bound.
 
 ## 3. What the system does
 

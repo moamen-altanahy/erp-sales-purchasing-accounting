@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -26,6 +26,7 @@ import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ReturnsModule } from './modules/returns/returns.module';
 import { DemoModule } from './modules/demo/demo.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { UserThrottlerGuard } from './common/user-throttler.guard';
 
 @Module({
      imports: [
@@ -61,7 +62,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
      ],
      providers: [
 
-          { provide: APP_GUARD, useClass: ThrottlerGuard },
+          { provide: APP_GUARD, useClass: UserThrottlerGuard },
           { provide: APP_GUARD, useClass: JwtAuthGuard },
           { provide: APP_GUARD, useClass: PermissionsGuard },
      ],

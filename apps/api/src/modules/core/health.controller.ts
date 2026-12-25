@@ -13,6 +13,18 @@ const COMMIT = process.env.GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || 'd
 // Which branch this build came from, so a page can read the numbers of its own environment rather
 // than of whichever branch happens to be the default.
 const BRANCH = process.env.GIT_BRANCH || process.env.VERCEL_GIT_COMMIT_REF || 'dev';
+// The host this build actually reads, never the credentials. A health check that says only "db ok"
+// cannot answer which database the running deployment is pointed at, which is the question that
+// matters when a database variable changes after the build.
+const DATABASE_HOST = (() => {
+    const raw = process.env.DATABASE_URL || '';
+    if (!raw) return null;
+    try {
+        return new URL(raw).hostname || null;
+    } catch {
+        return null;
+    }
+})();
 
 /** Liveness and readiness in one call: the process, the database and the cache. */
 @ApiTags('health')
@@ -53,6 +65,7 @@ export class HealthController {
             version: VERSION,
             commit: COMMIT,
             branch: BRANCH,
+            database_host: DATABASE_HOST,
             uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
             checks,
         };
