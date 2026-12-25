@@ -50,6 +50,18 @@ describeIf('ERP API (integration)', () => {
             const res = await request(http).get('/api/health');
             expect(res.status).toBe(200);
         });
+
+        it('names the database host it reads, and never the credentials', async () => {
+            const res = await request(http).get('/api/health');
+            const configured = process.env.DATABASE_URL || '';
+            if (configured) {
+                expect(res.body.data.database_host).toBe(new URL(configured).hostname);
+                const password = new URL(configured).password;
+                if (password) expect(JSON.stringify(res.body)).not.toContain(password);
+            } else {
+                expect(res.body.data.database_host).toBeNull();
+            }
+        });
     });
 
     describe('security headers and request tracing', () => {
