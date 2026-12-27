@@ -97,6 +97,14 @@ split.
   overview and 185 ms for quality, from a client outside the function region, so they are an upper
   bound.
 
+## 2c. Java reporting service (Spring Boot)
+
+`services/reporting-java` is a read-only Spring Boot service over the same PostgreSQL database:
+trial balance, sales summary and stock valuation, with its own tests (unit, controller, and
+integration against the ERP's own schema and seed data) run in CI. Run it with
+`docker compose up reporting` (port 8081) or `cd services/reporting-java && ./mvnw spring-boot:run`.
+Details and the endpoint list: `services/reporting-java/README.md`.
+
 ## 3. What the system does
 
 **Sales**

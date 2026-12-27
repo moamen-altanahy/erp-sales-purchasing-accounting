@@ -146,3 +146,83 @@ jobs:
         run: npm ci
       - working-directory: apps/web
         run: npm run build
+
+  # The Java module: a Spring Boot reporting service that reads the same PostgreSQL database
+  # the NestJS API owns. It is built and tested on every push, and its integration tests run
+  # against the schema and seed data the ERP API itself creates in this job.
+  java:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp_pass
+          POSTGRES_DB: erp_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U erp" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USER: erp
+      DB_PASS: erp_pass
+      DB_NAME: erp_db
+      ERP_DB_URL: jdbc:postgresql://127.0.0.1:5432/erp_db
+      ERP_TEST_DB: '1'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      JWT_SECRET: ci_secret_not_a_real_one
+      SEED_ON_BOOT: 'true'
+      SEED_INVOICES: '40'
+      THROTTLE_LIMIT: '100000'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install and build the ERP API
+        working-directory: apps/api
+        run: |
+          npm ci
+          npx tsc -p tsconfig.json
+      - name: Start the ERP API so the schema and seed data exist
+        working-directory: apps/api
+        run: |
+          node dist/main.js > /tmp/api.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://127.0.0.1:3000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "API did not become healthy"; tail -60 /tmp/api.log; exit 1
+      - name: Java module: build and all tests (unit, controller, integration against the ERP database)
+        working-directory: services/reporting-java
+        run: ./mvnw -B verify -DERP_TEST_DB=1
+      - name: Report the Java test count
+        if: always()
+        working-directory: services/reporting-java
+        run: |
+          echo "### Spring Boot reporting service" >> "$GITHUB_STEP_SUMMARY"
+          if ls target/surefire-reports/*.txt > /dev/null 2>&1; then
+            grep -h 'Tests run' target/surefire-reports/*.txt | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no surefire report was written" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: java-test-reports
+          path: services/reporting-java/target/surefire-reports
