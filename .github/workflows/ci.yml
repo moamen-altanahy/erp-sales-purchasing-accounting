@@ -208,7 +208,7 @@ jobs:
             sleep 2
           done
           echo "API did not become healthy"; tail -60 /tmp/api.log; exit 1
-      - name: Java module: build and all tests (unit, controller, integration against the ERP database)
+      - name: 'Java module: build and all tests (unit, controller, integration against the ERP database)'
         working-directory: services/reporting-java
         run: ./mvnw -B verify -DERP_TEST_DB=1
       - name: Report the Java test count
