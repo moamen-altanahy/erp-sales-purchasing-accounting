@@ -63,6 +63,25 @@ services:
         ports:
             - "3000:3000"
 
+    # Java module: read-only reports (trial balance, sales summary, stock valuation) over the
+    # same database. Built from services/reporting-java; tested in CI against this schema.
+    reporting:
+        build:
+            context: ./services/reporting-java
+        container_name: erp_reporting
+        restart: unless-stopped
+        depends_on:
+            db:
+                condition: service_healthy
+        environment:
+            REPORTING_PORT: 8081
+            ERP_DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-erp_db}
+            DB_USER: ${DB_USER:-erp}
+            DB_PASS: ${DB_PASS:-erp_pass}
+            REPORTING_API_KEY: ${REPORTING_API_KEY:-}
+        ports:
+            - "8081:8081"
+
     web:
         build:
             context: ./apps/web

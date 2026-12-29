@@ -1,0 +1,31 @@
+server:
+  port: ${REPORTING_PORT:8081}
+  shutdown: graceful
+
+spring:
+  application:
+    name: erp-reporting-service
+  datasource:
+    # The same database the NestJS ERP API writes to. This service only reads it.
+    url: ${ERP_DB_URL:jdbc:postgresql://127.0.0.1:5432/erp_db}
+    username: ${DB_USER:erp}
+    password: ${DB_PASS:erp_pass}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+      read-only: true
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+reporting:
+  # Empty means the endpoints are open, which is the demo default. Set it and every report
+  # call must carry X-Report-Key; the health endpoint stays open for monitoring.
+  api-key: ${REPORTING_API_KEY:}
+  max-period-days: 366

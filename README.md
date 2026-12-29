@@ -77,7 +77,8 @@ split.
 - Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
   at `GET /api/analytics/catalog`.
 - Nothing in this layer writes to an invoice, a journal entry or stock. Reads are gated by
-  `reports.sales` / `inventory.read`, approvals by `reports.finance`.
+  `reports.sales` / `inventory.read`, the financial statements by `reports.finance`, and approvals by
+  `reports.approve`, so reading the finance screens never carries the right to change anything.
 - An eighteen-month, documented test history (weekly seasonality, monthly season, trend, four
   deliberate outlier days, three payment profiles) loads with `SEED_ANALYTICS_HISTORY=true`. It is
   test data and says so.
@@ -95,6 +96,14 @@ split.
   p95 172 ms for purchases, 169 ms for the sales forecast, 176 ms for inventory, 231 ms for the
   overview and 185 ms for quality, from a client outside the function region, so they are an upper
   bound.
+
+## 2c. Java reporting service (Spring Boot)
+
+`services/reporting-java` is a read-only Spring Boot service over the same PostgreSQL database:
+trial balance, sales summary and stock valuation, with its own tests (unit, controller, and
+integration against the ERP's own schema and seed data) run in CI. Run it with
+`docker compose up reporting` (port 8081) or `cd services/reporting-java && ./mvnw spring-boot:run`.
+Details and the endpoint list: `services/reporting-java/README.md`.
 
 ## 3. What the system does
 

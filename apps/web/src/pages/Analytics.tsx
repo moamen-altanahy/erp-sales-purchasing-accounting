@@ -64,6 +64,9 @@ export default function Analytics() {
     // of being a constant string the audit log repeats for every refusal.
     const [rejecting, setRejecting] = useState<{ id: string; label: string; reason: string } | null>(null);
     const finance = can('reports.finance');
+    // Approving a fix is a write, not a read: a demo account may read the finance screens and still
+    // must not be offered these buttons.
+    const canApprove = can('reports.approve');
 
     const params = { from, to };
     const overview = useQuery({ queryKey: ['an-overview', from, to], queryFn: () => api.get('/analytics/overview', { params }), enabled: tab === 'overview' });
@@ -279,7 +282,7 @@ export default function Analytics() {
                                 <Kpi label="مشاكل منخفضة" value={number(q.summary.bySeverity.low, 0)} hint={`${number(q.summary.bySeverityRecords.low, 0)} سجلاً`} />
                             </div>
 
-                            {fixable.length > 0 && finance && (
+                            {fixable.length > 0 && canApprove && (
                                 <div className="card mb-5 flex flex-wrap items-center justify-between gap-3">
                                     <div className="text-sm text-slate-600">
                                         {number(fixable.length, 0)} مشكلة يمكن إصلاحها تلقائياً على بيانات أساسية، بعد موافقتك، وبسجل نشاط لكل واحدة.
@@ -312,7 +315,7 @@ export default function Analytics() {
                                                     {issue.recordsTruncated ? ' …' : ''}
                                                 </div>
                                             </div>
-                                            {issue.fixable && finance ? (
+                                            {issue.fixable && canApprove ? (
                                                 <div className="flex gap-2">
                                                     <button className="btn-secondary" disabled={applying || issue.rejected} onClick={() => applyFixes([issue.proposalId])}>
                                                         اعتمد الإصلاح

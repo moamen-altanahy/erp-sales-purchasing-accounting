@@ -291,7 +291,11 @@ async function main() {
   const alexOv = await call('GET', '/analytics/overview', alex.token);
   ok(alexOv.status === 200 && alexOv.data?.meta?.companyId !== ov.data?.meta?.companyId, 'another company gets its own overview, never this one', alexOv.data?.meta?.companyId);
   const visitor = await login('demo.viewer@erp.local');
-  ok((await call('GET', '/analytics/overview', visitor.token)).status === 403, 'a user without a reporting permission is refused (403)');
+  ok((await call('GET', '/analytics/overview', visitor.token)).status === 200, 'the read-only demo visitor reads the overview');
+  // The refusal has to be proved on an account that really lacks the permission: the demo visitor
+  // is meant to read analytics now, so it can no longer stand in for "somebody who may not".
+  const noReports = await login('start.manager@erp.local');
+  ok((await call('GET', '/analytics/overview', noReports.token)).status === 403, 'a user without a reporting permission is refused (403)');
   ok((await call('GET', '/analytics/overview', sales.token)).status === 200, 'a sales rep with reports.sales can read the overview');
   const quality = await call('GET', '/analytics/quality', nile.token);
   ok(quality.status === 200 && typeof quality.data?.summary?.score === 'number', 'the data-quality report answers with a score', quality.status);

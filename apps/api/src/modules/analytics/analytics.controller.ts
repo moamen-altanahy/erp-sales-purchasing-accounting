@@ -32,7 +32,8 @@ class ApplyFixesDto {
 }
 
 /**
- * The read-only analytics layer. Reads are gated by reports.sales and approvals by reports.finance,
+ * The read-only analytics layer. Reads are gated by reports.sales and reports.finance; approvals by
+ * reports.approve, so reading the finance screens never carries the right to change anything,
  * which every existing role template already grants where it fits, so no stored role has to be
  * migrated for the layer to work. Company isolation comes from the token: every service call takes
  * user.companyId and every query filters on it.
@@ -139,16 +140,16 @@ export class AnalyticsController {
     return this.service.quality(user.companyId);
   }
 
-  /** Approving a proposed fix is a data change: it needs the finance permission and is audited. */
+  /** Approving a proposed fix is a data change: it needs the approval permission and is audited. */
   @Post('quality/apply')
-  @RequirePermissions(PERMISSIONS.REPORTS_FINANCE)
+  @RequirePermissions(PERMISSIONS.REPORTS_APPROVE)
   apply(@CurrentUser() user: AuthUser, @Body() dto: ApplyFixesDto) {
     return this.service.applyFixes(user, dto.proposalIds);
   }
 
   /** Refusing a proposal changes no data: it records the decision so the same fix is not offered again. */
   @Post('quality/reject')
-  @RequirePermissions(PERMISSIONS.REPORTS_FINANCE)
+  @RequirePermissions(PERMISSIONS.REPORTS_APPROVE)
   reject(@CurrentUser() user: AuthUser, @Body() dto: RejectFixesDto) {
     return this.service.rejectFixes(user, dto.proposalIds, dto.reason);
   }
