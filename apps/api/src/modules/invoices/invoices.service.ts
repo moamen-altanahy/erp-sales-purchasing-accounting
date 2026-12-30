@@ -115,10 +115,13 @@ export class InvoicesService {
    * is never capped.
    */
   private async assertDemoWriteAllowed(companyId: string) {
-    const rows = await this.ds.query(`SELECT is_demo FROM companies WHERE id = $1`, [companyId]);
+    const rows = await this.ds.query(`SELECT is_demo, demo_seeded_invoices FROM companies WHERE id = $1`, [companyId]);
     if (!rows[0]?.is_demo) return;
     const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [companyId]);
-    if (n >= MAX_INVOICES_PER_DEMO) throw new BadRequestException(DEMO_WRITE_CAP_MESSAGE);
+    // Counted against what the seed left, so the visitor gets their full allowance however busy
+    // the seeded month looks, and the seed itself is never counted as the visitor's writing.
+    const baseline = Number(rows[0].demo_seeded_invoices || 0);
+    if (n >= baseline + MAX_INVOICES_PER_DEMO) throw new BadRequestException(DEMO_WRITE_CAP_MESSAGE);
   }
 
   async create(user: U, dto: CreateInvoiceDto) {
