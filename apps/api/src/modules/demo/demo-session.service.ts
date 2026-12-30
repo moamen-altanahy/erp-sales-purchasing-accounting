@@ -161,6 +161,7 @@ export class DemoSessionService {
             // products this one had not committed yet. A failed seed is cleaned up instead.
             user = await this.seed(this.ds.manager, company, code);
         } catch (error) {
+            this.log.error(`trial seed failed: ${(error as any)?.message || error}`);
             await this.purge(company.id).catch(() => undefined);
             throw error;
         }

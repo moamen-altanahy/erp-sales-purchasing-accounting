@@ -48,7 +48,8 @@ describeIf('One-click demo session (integration)', () => {
 
     const startDemo = async () => {
         const res = await request(http).post('/api/demo/session');
-        expect(res.status).toBe(201);
+        // The body carries the reason a seed failed; a bare status code hides it.
+        if (res.status !== 201) throw new Error(`session answered ${res.status}: ${JSON.stringify(res.body)}`);
         return res.body.data;
     };
 
