@@ -6,10 +6,12 @@ import { api } from '../lib/api';
 import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 
 const empty = { name: '', phone: '', email: '', taxNumber: '', address: '' };
 
 export default function Suppliers() {
+    const { t } = useI18n();
     const { can } = useAuth();
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
@@ -20,7 +22,7 @@ export default function Suppliers() {
     const create = useMutation({
         mutationFn: (body: any) => api.post('/suppliers', body),
         onSuccess: () => {
-            toast.success('تم إضافة المورد');
+            toast.success(t('تم إضافة المورد'));
             setOpen(false);
             setForm(empty);
             queryClient.invalidateQueries({ queryKey: ['suppliers'] });
@@ -34,12 +36,12 @@ export default function Suppliers() {
     return (
         <>
             <PageHeader
-                title="الموردون"
-                description="بيانات الموردين المستخدمة في فواتير الشراء"
+                title={t('الموردون')}
+                description={t('بيانات الموردين المستخدمة في فواتير الشراء')}
                 action={
                     can('suppliers.write') && (
                         <button className="btn-primary" onClick={() => setOpen(true)}>
-                            <Plus className="h-4 w-4" /> مورد جديد
+                            <Plus className="h-4 w-4" /> {t('مورد جديد')}
                         </button>
                     )
                 }
@@ -48,15 +50,15 @@ export default function Suppliers() {
             <DataTable
                 rows={rows}
                 columns={[
-                    { key: 'code', title: 'الكود' },
-                    { key: 'name', title: 'الاسم' },
-                    { key: 'phone', title: 'الهاتف' },
-                    { key: 'email', title: 'البريد' },
-                    { key: 'taxNumber', title: 'الرقم الضريبي' },
+                    { key: 'code', title: t('الكود') },
+                    { key: 'name', title: t('الاسم') },
+                    { key: 'phone', title: t('الهاتف') },
+                    { key: 'email', title: t('البريد') },
+                    { key: 'taxNumber', title: t('الرقم الضريبي') },
                 ]}
             />
 
-            <Modal open={open} title="مورد جديد" onClose={() => setOpen(false)}>
+            <Modal open={open} title={t('مورد جديد')} onClose={() => setOpen(false)}>
                 <form
                     className="grid gap-4 md:grid-cols-2"
                     onSubmit={(event) => {
@@ -65,11 +67,11 @@ export default function Suppliers() {
                     }}
                 >
                     {[
-                        ['name', 'الاسم'],
-                        ['phone', 'الهاتف'],
-                        ['email', 'البريد الإلكتروني'],
-                        ['taxNumber', 'الرقم الضريبي'],
-                        ['address', 'العنوان'],
+                        ['name', t('الاسم')],
+                        ['phone', t('الهاتف')],
+                        ['email', t('البريد الإلكتروني')],
+                        ['taxNumber', t('الرقم الضريبي')],
+                        ['address', t('العنوان')],
                     ].map(([key, label]) => (
                         <div key={key} className={key === 'address' ? 'md:col-span-2' : ''}>
                             <label className="label">{label}</label>

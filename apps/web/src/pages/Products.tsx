@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Plus } from 'lucide-react';
@@ -10,6 +11,7 @@ import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
 
 export default function Products() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
 
     const [open, setOpen] = useState(false);
@@ -35,7 +37,7 @@ export default function Products() {
         mutationFn: () => api.post('/products', form),
 
         onSuccess: () => {
-             toast.success('تم إنشاء الصنف');
+             toast.success(t('تم إنشاء الصنف'));
              setOpen(false);
              queryClient.invalidateQueries({ queryKey: ['products'] });
         },
@@ -55,13 +57,13 @@ return (
      <>
 
           <PageHeader
-            title="الأصناف"
-            description="الأسعار والتكلفة والمخزون"
+            title={t('الأصناف')}
+            description={t('الأسعار والتكلفة والمخزون')}
             action={
 
                 <button className="btn-primary" onClick={() => setOpen(true)}>
                      <Plus className="h-4 w-4" />
-                     صنف جديد
+                     {t('صنف جديد')}
                 </button>
 
             }
@@ -72,24 +74,24 @@ return (
 
             columns={[
                 { key: 'sku', title: 'SKU' },
-                { key: 'name', title: 'الصنف' },
-                { key: 'category', title: 'التصنيف' },
+                { key: 'name', title: t('الصنف') },
+                { key: 'category', title: t('التصنيف') },
                 {
                      key: 'price',
 
-                     title: 'سعر البيع',
+                     title: t('سعر البيع'),
                      render: (row: any) => money(row.price),
                 },
                 {
 
                      key: 'cost',
-                     title: 'التكلفة',
+                     title: t('التكلفة'),
                      render: (row: any) => money(row.cost),
                 },
                 {
 
                      key: 'stockQty',
-                     title: 'الرصيد',
+                     title: t('الرصيد'),
                      render: (row: any) => (
                        <span
 
@@ -108,19 +110,19 @@ return (
     ]}
 />
 
-<Modal open={open} title="إضافة صنف" onClose={() => setOpen(false)}>
+<Modal open={open} title={t('إضافة صنف')} onClose={() => setOpen(false)}>
     <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
 
          {[
-              ['name', 'اسم الصنف', 'text'],
-              ['category', 'التصنيف', 'text'],
-              ['unit', 'الوحدة', 'text'],
+              ['name', t('اسم الصنف'), 'text'],
+              ['category', t('التصنيف'), 'text'],
+              ['unit', t('الوحدة'), 'text'],
 
-              ['price', 'سعر البيع', 'number'],
-              ['cost', 'التكلفة', 'number'],
-              ['stockQty', 'رصيد البداية', 'number'],
-              ['reorderLevel', 'حد إعادة الطلب', 'number'],
-              ['taxRate', 'الضريبة %', 'number'],
+              ['price', t('سعر البيع'), 'number'],
+              ['cost', t('التكلفة'), 'number'],
+              ['stockQty', t('رصيد البداية'), 'number'],
+              ['reorderLevel', t('حد إعادة الطلب'), 'number'],
+              ['taxRate', t('الضريبة %'), 'number'],
 
          ].map(([key, label, type]) => (
               <div key={key}>
@@ -147,7 +149,7 @@ return (
 
               </div>
          ))}
-         <button className="btn-primary md:col-span-2">حفظ</button>
+         <button className="btn-primary md:col-span-2">{t('حفظ')}</button>
     </form>
 
 </Modal>
