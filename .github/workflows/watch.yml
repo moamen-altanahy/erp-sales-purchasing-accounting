@@ -4,7 +4,7 @@ name: Watch production
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 permissions:
