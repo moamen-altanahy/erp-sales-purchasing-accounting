@@ -41,16 +41,6 @@ export const monthStart = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 };
 
-export const statusText: Record<string, string> = {
-    draft: 'مسودة',
-    posted: 'مرحلة',
-    partially_paid: 'مدفوعة جزئًيا',
-
-    paid: 'مدفوعة',
-    cancelled: 'ملغاة',
-    void: 'معكوسة',
-};
-
 export const statusClass: Record<string, string> = {
     draft: 'bg-slate-100 text-slate-700',
     posted: 'bg-blue-100 text-blue-700',

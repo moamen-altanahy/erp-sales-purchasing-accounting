@@ -62,6 +62,6 @@ export class PurchasesController {
   imports: [TypeOrmModule.forFeature([PurchaseInvoice, PurchaseItem, SupplierPayment]), AccountingModule, InventoryModule, SuppliersModule],
   providers: [PurchasesService],
   controllers: [PurchasesController],
-  exports: [TypeOrmModule],
+  exports: [PurchasesService, TypeOrmModule],
 })
 export class PurchasesModule {}

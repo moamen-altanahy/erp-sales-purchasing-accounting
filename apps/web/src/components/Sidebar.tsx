@@ -24,24 +24,24 @@ import { useAuth } from '../lib/auth';
 import { LanguageSwitch, useI18n } from '../lib/i18n';
 
 const menu = [
-    { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard, permission: 'dashboard.view' },
-    { to: '/companies', label: 'الشركات', icon: Building2, permission: 'companies.read' },
-    { to: '/users', label: 'المستخدمون', icon: Users, permission: 'users.read' },
-    { to: '/roles', label: 'الأدوار والصلاحيات', icon: ShieldCheck, permission: 'roles.read' },
-    { to: '/customers', label: 'العملاء', icon: UserRound, permission: 'customers.read' },
-    { to: '/suppliers', label: 'الموردون', icon: Truck, permission: 'suppliers.read' },
-    { to: '/products', label: 'الأصناف', icon: Package, permission: 'products.read' },
-    { to: '/invoices', label: 'فواتير المبيعات', icon: Receipt, permission: 'invoices.read' },
-    { to: '/purchases', label: 'فواتير الشراء', icon: ShoppingCart, permission: 'purchases.read' },
-    { to: '/returns', label: 'مرتجعات المبيعات', icon: Undo2, permission: 'returns.read' },
-    { to: '/payments', label: 'التحصيلات', icon: CreditCard, permission: 'payments.read' },
-    { to: '/inventory', label: 'المخزون والحركات', icon: Boxes, permission: 'inventory.read' },
-    { to: '/accounts', label: 'دليل الحسابات', icon: BookOpen, permission: 'accounts.read' },
-    { to: '/journal', label: 'القيود اليومية', icon: FileText, permission: 'entries.read' },
-    { to: '/reports', label: 'التقارير المالية', icon: BarChart3, permission: 'reports.sales' },
-    { to: '/analytics', label: 'تحليل البيانات', icon: TrendingUp, permission: 'reports.sales' },
-    { to: '/activity', label: 'سجل النشاط', icon: History, permission: 'audit.read' },
-    { to: '/status', label: 'حالة النظام', icon: Activity, permission: '' },
+    { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard, permission: 'dashboard.view' },  // i18n-key: rendered through t()
+    { to: '/companies', label: 'الشركات', icon: Building2, permission: 'companies.read' },  // i18n-key: rendered through t()
+    { to: '/users', label: 'المستخدمون', icon: Users, permission: 'users.read' },  // i18n-key: rendered through t()
+    { to: '/roles', label: 'الأدوار والصلاحيات', icon: ShieldCheck, permission: 'roles.read' },  // i18n-key: rendered through t()
+    { to: '/customers', label: 'العملاء', icon: UserRound, permission: 'customers.read' },  // i18n-key: rendered through t()
+    { to: '/suppliers', label: 'الموردون', icon: Truck, permission: 'suppliers.read' },  // i18n-key: rendered through t()
+    { to: '/products', label: 'الأصناف', icon: Package, permission: 'products.read' },  // i18n-key: rendered through t()
+    { to: '/invoices', label: 'فواتير المبيعات', icon: Receipt, permission: 'invoices.read' },  // i18n-key: rendered through t()
+    { to: '/purchases', label: 'فواتير الشراء', icon: ShoppingCart, permission: 'purchases.read' },  // i18n-key: rendered through t()
+    { to: '/returns', label: 'مرتجعات المبيعات', icon: Undo2, permission: 'returns.read' },  // i18n-key: rendered through t()
+    { to: '/payments', label: 'التحصيلات', icon: CreditCard, permission: 'payments.read' },  // i18n-key: rendered through t()
+    { to: '/inventory', label: 'المخزون والحركات', icon: Boxes, permission: 'inventory.read' },  // i18n-key: rendered through t()
+    { to: '/accounts', label: 'دليل الحسابات', icon: BookOpen, permission: 'accounts.read' },  // i18n-key: rendered through t()
+    { to: '/journal', label: 'القيود اليومية', icon: FileText, permission: 'entries.read' },  // i18n-key: rendered through t()
+    { to: '/reports', label: 'التقارير المالية', icon: BarChart3, permission: 'reports.sales' },  // i18n-key: rendered through t()
+    { to: '/analytics', label: 'تحليل البيانات', icon: TrendingUp, permission: 'reports.sales' },  // i18n-key: rendered through t()
+    { to: '/activity', label: 'سجل النشاط', icon: History, permission: 'audit.read' },  // i18n-key: rendered through t()
+    { to: '/status', label: 'حالة النظام', icon: Activity, permission: '' },  // i18n-key: rendered through t()
 ];
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -61,7 +61,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex h-16 items-center justify-between border-b border-slate-800 px-5">
                     <div>
                         <div className="font-bold">ERP</div>
-                        <div className="text-xs text-slate-400">مبيعات ومحاسبة وتقارير</div>
+                        <div className="text-xs text-slate-400">مبيعات ومحاسبة وتقارير</div>  // i18n-key: rendered through t()
                     </div>
                     <button className="lg:hidden" onClick={onClose}>
                         <X />

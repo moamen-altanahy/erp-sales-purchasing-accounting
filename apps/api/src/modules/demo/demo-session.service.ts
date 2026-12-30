@@ -14,24 +14,32 @@ import { AccountingService } from '../accounting/accounting.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { PaymentsService } from '../payments/payments.service';
+import { PurchasesService } from '../purchases/purchases.service';
+import { ReturnsService } from '../returns/returns.module';
 import { ALL_PERMISSIONS } from '../../common/constants/permissions';
 import { DEMO_HOURS, MAX_INVOICES_PER_DEMO, DEMO_WRITE_CAP_MESSAGE } from './demo.constants';
 
-const CUSTOMERS = ['Nile Trading', 'Al Amal Est.', 'Knowledge Bookshop', 'Delta Supplies', 'Al Salam Stores', 'Al Fajr Est.', 'Mansoura Appliances', 'Al Huda Services'];
+const CUSTOMERS = [
+    'Nile Trading', 'Al Amal Est.', 'Knowledge Bookshop', 'Delta Supplies', 'Al Salam Stores',
+    'Al Fajr Est.', 'Mansoura Appliances', 'Al Huda Services', 'Zagazig Distribution', 'Tanta Office World',
+];
 const SUPPLIERS = ['East Import Co.', 'Obour Devices Factory', 'Wholesale Supplies', 'United Trading', 'Ramadan Electronics'];
 const PRODUCTS: Array<[string, number]> = [
     ['24 inch monitor', 4200], ['Wireless keyboard', 380], ['Wireless mouse', 210], ['Laser printer', 5600],
     ['Black toner', 640], ['A4 paper (box)', 190], ['1 TB external drive', 1850], ['64 GB flash drive', 260],
-    ['HDMI cable', 90], ['Headset', 520],
+    ['HDMI cable', 90], ['Headset', 520], ['Desk lamp', 310], ['Laptop stand', 480],
 ];
 
 /**
  * A visitor presses one button and gets their own company, seeded, signed in.
  *
- * The isolation is the company id, which every table in this system is already scoped by: a demo
+ * The isolation is the company id, which every table in this system is already scoped by: a trial
  * company is a normal company row flagged is_demo, with its own chart of accounts, customers,
- * products and invoices, so no demo row can appear in a real company's books and no real row can
- * appear here. Demo companies expire and are swept, and writes inside one are capped.
+ * products, invoices, purchases and returns, so no trial row can appear in a real company's books
+ * and no real row can appear here. Trial companies expire and are swept, and the visitor's own
+ * writes are capped.
+ *
+ * The word "demo" stays in the code and in the URLs; the visitor never sees it.
  */
 @Injectable()
 export class DemoSessionService {
@@ -43,26 +51,28 @@ export class DemoSessionService {
         private readonly inventory: InventoryService,
         private readonly invoices: InvoicesService,
         private readonly payments: PaymentsService,
+        private readonly purchases: PurchasesService,
+        private readonly returns: ReturnsService,
         private readonly jwt: JwtService,
     ) {}
 
-    /** Deletes the demo companies whose time is up, and any left behind by a failed run. */
+    /** Deletes the trial companies whose time is up, and any left behind by a failed run. */
     async sweep(): Promise<number> {
         const due = await this.ds.query(
             `SELECT id FROM companies WHERE is_demo = true AND (demo_expires_at IS NULL OR demo_expires_at < now())`,
         );
         for (const row of due) await this.purge(row.id);
-        if (due.length) this.log.log(`swept ${due.length} expired demo companies`);
+        if (due.length) this.log.log(`swept ${due.length} expired trial companies`);
         return due.length;
     }
 
     /**
      * Deletes one company and everything that belongs to it.
      *
-     * The foreign keys into companies are not ON DELETE CASCADE, so a plain delete would fail.
-     * The order is worked out from the catalogue instead of a hand-kept list: every table that
-     * carries company_id is a child of companies, and a table that references one of those without
-     * a company_id of its own (invoice lines, journal lines) is deleted through its parent.
+     * The foreign keys into companies are not ON DELETE CASCADE, so a plain delete would fail. The
+     * order is worked out from the catalogue instead of a hand-kept list: a table is deleted only
+     * once nothing still points at it, and a table that references an owned table without a
+     * company_id of its own (invoice lines, journal lines) is deleted through its parent.
      */
     async purge(companyId: string): Promise<void> {
         const owned: string[] = (
@@ -81,27 +91,34 @@ export class DemoSessionService {
                    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
                   WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace`,
             )
-        ).map((r: any) => ({ child: r.child.replace(/^public\./, ''), childCol: r.childCol, parent: r.parent.replace(/^public\./, '') }));
+        ).map((r: any) => ({
+            child: String(r.child).replace(/^public\./, ''),
+            childCol: r.childCol,
+            parent: String(r.parent).replace(/^public\./, ''),
+        }));
 
         const ownedSet = new Set(owned);
-        // A node is a table to delete; an edge points at the parent it must outlive.
         const nodes = new Set(owned);
         for (const fk of fks) if (ownedSet.has(fk.parent) && !ownedSet.has(fk.child)) nodes.add(fk.child);
 
+        // A table goes only when nothing that is still to be deleted points at it.
         const deleted = new Set<string>();
         const order: string[] = [];
         let guard = nodes.size + 5;
         while (deleted.size < nodes.size && guard-- > 0) {
+            let progressed = false;
             for (const node of nodes) {
                 if (deleted.has(node)) continue;
-                const blocked = fks.some(
-                    (fk) => fk.child === node && fk.parent !== node && nodes.has(fk.parent) && !deleted.has(fk.parent),
+                const stillReferenced = fks.some(
+                    (fk) => fk.parent === node && fk.child !== node && nodes.has(fk.child) && !deleted.has(fk.child),
                 );
-                if (!blocked) {
+                if (!stillReferenced) {
                     deleted.add(node);
                     order.push(node);
+                    progressed = true;
                 }
             }
+            if (!progressed) break;
         }
 
         await this.ds.transaction(async (m) => {
@@ -110,8 +127,7 @@ export class DemoSessionService {
                     await m.query(`DELETE FROM "${node}" WHERE company_id = $1`, [companyId]);
                     continue;
                 }
-                const parents = fks.filter((fk) => fk.child === node && ownedSet.has(fk.parent));
-                for (const fk of parents) {
+                for (const fk of fks.filter((f) => f.child === node && ownedSet.has(f.parent))) {
                     await m.query(
                         `DELETE FROM "${node}" n WHERE EXISTS (
                              SELECT 1 FROM "${fk.parent}" p WHERE p.id = n."${fk.childCol}" AND p.company_id = $1)`,
@@ -128,8 +144,8 @@ export class DemoSessionService {
         const code = randomBytes(3).toString('hex');
         const company = await this.ds.getRepository(Company).save(
             this.ds.getRepository(Company).create({
-                name: `Demo company ${code}`,
-                legalName: `Demo company ${code}`,
+                name: `Cairo Office Supplies ${code.toUpperCase()}`,
+                legalName: `Cairo Office Supplies ${code.toUpperCase()}`,
                 currency: 'EGP',
                 taxRate: 14,
                 isActive: true,
@@ -140,14 +156,15 @@ export class DemoSessionService {
 
         let user: User;
         try {
-            // Not wrapped in one transaction on purpose: invoice and payment creation each open
-            // their own, on their own connection, and would not see customers or products that this
-            // one had not committed yet. A failed seed is cleaned up instead.
+            // Not wrapped in one transaction on purpose: invoice, payment, purchase and return
+            // creation each open their own, on their own connection, and would not see customers or
+            // products this one had not committed yet. A failed seed is cleaned up instead.
             user = await this.seed(this.ds.manager, company, code);
         } catch (error) {
             await this.purge(company.id).catch(() => undefined);
             throw error;
         }
+
         const token = this.jwt.sign({ sub: user.id, email: user.email });
         return {
             accessToken: token,
@@ -157,20 +174,29 @@ export class DemoSessionService {
         };
     }
 
-    /** Clears this session's play and hands back a fresh demo with the same shape. */
-    async reset(user: { companyId: string; isDemo?: boolean }) {
+    /** Clears the visitor's play and hands back a fresh session with the same shape. */
+    async reset(user: { companyId: string }) {
         const company = await this.ds.getRepository(Company).findOneBy({ id: user.companyId });
-        if (!company || !company.isDemo) throw new BadRequestException('This session is not a demo session');
+        if (!company || !company.isDemo) throw new BadRequestException('This session is not a trial session');
         await this.purge(company.id);
         return this.create();
     }
 
-    /** The write cap, counted from the rows themselves rather than a counter that can drift. */
+    /**
+     * The write cap, counted from the rows themselves rather than a counter that can drift, and
+     * measured against what the seed left behind so the visitor gets their full allowance.
+     */
     async assertCanWrite(companyId: string) {
+        const rows = await this.ds.query(`SELECT is_demo, demo_seeded_invoices FROM companies WHERE id = $1`, [companyId]);
+        if (!rows[0]?.is_demo) return;
         const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [companyId]);
-        if (n >= MAX_INVOICES_PER_DEMO) {
-            throw new BadRequestException(DEMO_WRITE_CAP_MESSAGE);
-        }
+        if (n >= Number(rows[0].demo_seeded_invoices || 0) + MAX_INVOICES_PER_DEMO) throw new BadRequestException(DEMO_WRITE_CAP_MESSAGE);
+    }
+
+    private dayKey(daysAgo: number): string {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        return d.toISOString().slice(0, 10);
     }
 
     private async seed(m: EntityManager, company: Company, code: string) {
@@ -179,13 +205,12 @@ export class DemoSessionService {
         const role = await m.save(Role, m.create(Role, { companyId: company.id, name: 'Company manager', permissions: ALL_PERMISSIONS, isSystem: true }));
         const user = await m.save(User, m.create(User, {
             companyId: company.id,
-            email: `visitor.${code}@demo.local`,
+            email: `visitor.${code}@trial.local`,
             passwordHash: await bcrypt.hash(randomBytes(24).toString('hex'), 10),
-            fullName: 'Demo visitor',
+            fullName: 'Nour Adel',
             roleId: role.id,
         } as any));
 
-        const today = new Date().toISOString().slice(0, 10);
         const customers = await m.save(Customer, CUSTOMERS.map((name, i) => m.create(Customer, {
             companyId: company.id, code: `CUST-${String(i + 1).padStart(4, '0')}`, name, phone: `0100${String(1000000 + i)}`, address: 'Cairo',
         } as any)));
@@ -193,31 +218,82 @@ export class DemoSessionService {
             companyId: company.id, code: `SUP-${String(i + 1).padStart(4, '0')}`, name, phone: `0111${String(2000000 + i)}`, address: 'Cairo',
         } as any)));
 
+        const products: Product[] = [];
         for (let i = 0; i < PRODUCTS.length; i++) {
             const [name, cost] = PRODUCTS[i];
             const p = await m.save(Product, m.create(Product, {
                 companyId: company.id, sku: `SKU-${String(i + 1).padStart(4, '0')}`, name,
                 unit: 'piece', price: Math.round(cost * 1.35), cost, taxRate: 14, reorderLevel: 5, isActive: true,
             } as any));
-            await this.inventory.move(m, { companyId: company.id, productId: p.id, qty: 40, unitCost: cost, type: 'opening', refType: 'product', refId: p.id, date: today, note: 'Opening balance' } as any);
+            products.push(p);
+            await this.inventory.move(m, { companyId: company.id, productId: p.id, qty: 40, unitCost: cost, type: 'opening', refType: 'product', refId: p.id, date: this.dayKey(30), note: 'Opening balance' } as any);
         }
 
-        // A handful of real documents, so every screen has something in it on the first click.
         const u = { id: user.id, companyId: company.id, fullName: user.fullName } as any;
-        const created: Invoice[] = [];
-        for (let i = 0; i < 6; i++) {
-            const customer = customers[i % customers.length];
-            const product = await m.getRepository(Product).findOneBy({ companyId: company.id, sku: `SKU-${String((i % PRODUCTS.length) + 1).padStart(4, '0')}` });
-            const inv = await this.invoices.create(u, {
-                customerId: customer.id, date: today, dueDate: today,
-                items: [{ productId: product.id, quantity: 2 + (i % 3), unitPrice: Number(product.price) }],
-            } as any);
-            await this.invoices.post(u, inv.id);
-            created.push(inv);
-        }
+
+        // Stock coming in from the three main suppliers, posted, so the payables screen has balances.
         for (let i = 0; i < 3; i++) {
-            await this.payments.create(u, { invoiceId: created[i].id, amount: Number(created[i].total) / 2, paidDate: today, method: 'cash' } as any);
+            const purchase = await this.purchases.create(u, {
+                supplierId: suppliers[i].id,
+                date: this.dayKey(24 - i * 6),
+                dueDate: this.dayKey(-6 - i * 5),
+                items: [
+                    { productId: products[i * 2].id, quantity: 20, unitCost: Number(products[i * 2].cost) },
+                    { productId: products[i * 2 + 1].id, quantity: 15, unitCost: Number(products[i * 2 + 1].cost) },
+                ],
+            } as any);
+            await this.purchases.post(u, purchase.id);
         }
+
+        // A month of trading: quiet on Fridays, a normal working day otherwise, a little heavier
+        // midweek. Every day gets its own invoice so the chart reads like a business rather than a
+        // single spike.
+        const created: Invoice[] = [];
+        for (let daysAgo = 29; daysAgo >= 0; daysAgo--) {
+            const date = this.dayKey(daysAgo);
+            const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 5 = Friday, 6 = Saturday
+            const count = dow === 5 ? 0 : dow === 3 ? 2 : 1;
+            for (let k = 0; k < count; k++) {
+                const customer = customers[(created.length * 3 + k) % customers.length];
+                const product = products[(created.length + k * 2) % products.length];
+                const inv = await this.invoices.create(u, {
+                    customerId: customer.id,
+                    date,
+                    dueDate: date,
+                    items: [{ productId: product.id, quantity: 1 + ((created.length + k) % 3), unitPrice: Number(product.price) }],
+                } as any);
+                await this.invoices.post(u, inv.id);
+                created.push(inv);
+            }
+        }
+
+        // Collections: a third paid in full, a third part paid, a third still open, so the ageing
+        // and the collection rate have something to say.
+        for (let i = 0; i < created.length; i++) {
+            const inv = created[i];
+            const total = Number(inv.total);
+            if (i % 3 === 0) {
+                await this.payments.create(u, { invoiceId: inv.id, date: inv.date, amount: total, paymentMethod: 'cash' } as any);
+            } else if (i % 3 === 1) {
+                await this.payments.create(u, { invoiceId: inv.id, date: inv.date, amount: Math.round(total * 0.4 * 100) / 100, paymentMethod: 'bank' } as any);
+            }
+        }
+
+        // A few returns, so the returns screen is not empty and the net figures account for them.
+        for (let i = 0; i < 3; i++) {
+            const inv = created[i * 4];
+            const lines = await m.query(`SELECT id FROM invoice_items WHERE invoice_id = $1 ORDER BY id LIMIT 1`, [inv.id]);
+            if (!lines.length) continue;
+            await this.returns.create(u, {
+                invoiceId: inv.id,
+                date: inv.date,
+                reason: ['Damaged on delivery', 'Wrong item shipped', 'Customer changed order'][i],
+                refundMethod: 'cash',
+                items: [{ invoiceItemId: lines[0].id, quantity: 1 }],
+            } as any);
+        }
+
+        await m.query(`UPDATE companies SET demo_seeded_invoices = $2 WHERE id = $1`, [company.id, created.length]);
         return user;
     }
 }

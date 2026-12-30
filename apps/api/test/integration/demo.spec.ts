@@ -68,11 +68,15 @@ describeIf('One-click demo session (integration)', () => {
         const entries = await request(http).get('/api/accounting/entries').set('Authorization', `Bearer ${session.accessToken}`);
         const movements = await request(http).get('/api/inventory/movements').set('Authorization', `Bearer ${session.accessToken}`);
 
-        expect(rows(customers).length).toBe(8);
-        expect(rows(products).length).toBe(10);
-        expect(rows(invoices).length).toBe(6);
-        expect(rows(entries).length).toBeGreaterThanOrEqual(6);
-        expect(rows(movements).length).toBeGreaterThanOrEqual(10);
+        expect(rows(customers).length).toBe(10);
+        expect(rows(products).length).toBe(12);
+        // A month of trading, one or two invoices a day and none on Fridays: the count depends on
+        // which weekday the month starts, so the promise is the shape, not a fixed number.
+        const seededInvoices = rows(invoices).length;
+        expect(seededInvoices).toBeGreaterThanOrEqual(20);
+        expect(seededInvoices).toBeLessThanOrEqual(40);
+        expect(rows(entries).length).toBeGreaterThanOrEqual(seededInvoices);
+        expect(rows(movements).length).toBeGreaterThanOrEqual(12);
     }, 60000);
 
     it('keeps the demo and the real company out of each other', async () => {
@@ -103,13 +107,16 @@ describeIf('One-click demo session (integration)', () => {
     it('caps the writes and points the visitor at the reset', async () => {
         const session = await startDemo();
         const header = { Authorization: `Bearer ${session.accessToken}` };
+        const baseline = await db.query(`SELECT demo_seeded_invoices AS n FROM companies WHERE id = $1`, [session.company.id]);
+        const seeded = Number(baseline[0].n);
+        expect(seeded).toBeGreaterThan(0);
         const customer = rows(await request(http).get('/api/customers').set(header))[0];
         const product = rows(await request(http).get('/api/products').set(header))[0];
         const today = new Date().toISOString().slice(0, 10);
         const body = { customerId: customer.id, date: today, dueDate: today, items: [{ productId: product.id, quantity: 1 }] };
 
         const codes: number[] = [];
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < 13; i++) {
             const res = await request(http).post('/api/invoices').set(header).send(body);
             codes.push(res.status);
             if (res.status === 400) {
@@ -117,12 +124,12 @@ describeIf('One-click demo session (integration)', () => {
                 expect(String(res.body.message)).toContain('Reset demo');
             }
         }
-        // Six are seeded, so the next six fit and the seventh is refused.
-        expect(codes.slice(0, 6)).toEqual([201, 201, 201, 201, 201, 201]);
-        expect(codes[6]).toBe(400);
+        // The cap counts the visitor's own writes, not the seeded month: twelve fit, the next is refused.
+        expect(codes.slice(0, 12)).toEqual(Array(12).fill(201));
+        expect(codes[12]).toBe(400);
 
         const after = rows(await request(http).get('/api/invoices').set(header));
-        expect(after.length).toBe(12);
+        expect(after.length).toBe(seeded + 12);
     }, 90000);
 
     it('resets to a fresh session with the seeded numbers back', async () => {
@@ -134,7 +141,8 @@ describeIf('One-click demo session (integration)', () => {
 
         const freshHeader = { Authorization: `Bearer ${fresh.body.data.accessToken}` };
         const invoices = rows(await request(http).get('/api/invoices').set(freshHeader));
-        expect(invoices.length).toBe(6);
+        const baseline = await db.query(`SELECT demo_seeded_invoices AS n FROM companies WHERE id = $1`, [fresh.body.data.company.id]);
+        expect(invoices.length).toBe(Number(baseline[0].n));
 
         // The old demo is gone with its rows, not just hidden.
         const left = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [session.company.id]);
@@ -154,5 +162,48 @@ describeIf('One-click demo session (integration)', () => {
         expect(company[0].n).toBe(0);
         expect(invoices[0].n).toBe(0);
         expect(customers[0].n).toBe(0);
+    }, 60000);
+});
+
+/**
+ * The trial session has to look like a company trading, not an empty shell: the dashboard's
+ * top-product list reads in the same order as the numbers printed beside it, and the month of
+ * trading covers most days instead of one spike.
+ */
+describeIf('A trial session reads like a trading company (integration)', () => {
+    let app: INestApplication;
+    let http: any;
+    let header: Record<string, string>;
+
+    beforeAll(async () => {
+        process.env.CACHE_DRIVER = process.env.CACHE_DRIVER || 'memory';
+        process.env.JWT_SECRET = process.env.JWT_SECRET || 'integration_secret';
+        const { createApp } = await import('../../src/main');
+        app = await createApp();
+        await app.init();
+        http = app.getHttpServer();
+        const session = await request(http).post('/api/demo/session');
+        header = { Authorization: `Bearer ${session.body.data.accessToken}` };
+    }, 120000);
+
+    afterAll(async () => {
+        if (app) await app.close();
+    });
+
+    it('lists the top products in descending order of the sales figure it prints', async () => {
+        const res = await request(http).get('/api/reports/dashboard').set(header);
+        expect(res.status).toBe(200);
+        const top = res.body.data.topProducts || [];
+        expect(top.length).toBeGreaterThan(1);
+        const sales = top.map((p: any) => Number(p.sales));
+        expect(sales).toEqual([...sales].sort((a, b) => b - a));
+    }, 60000);
+
+    it('shows trading across most of the month, not a single spike', async () => {
+        const res = await request(http).get('/api/reports/dashboard').set(header);
+        const daily = res.body.data.dailySales || [];
+        expect(daily.length).toBeGreaterThanOrEqual(28);
+        const tradingDays = daily.filter((d: any) => Number(d.total) > 0);
+        expect(tradingDays.length).toBeGreaterThanOrEqual(20);
     }, 60000);
 });

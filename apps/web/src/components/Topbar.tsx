@@ -1,10 +1,14 @@
 import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { LanguageSwitch, useI18n } from '../lib/i18n';
+import { DEMO_KEY } from './DemoBanner';
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
     const { user, logout } = useAuth();
     const { t } = useI18n();
+    // A visitor is inside a company, not an account: the address is nobody's business here, and
+    // the only marker is the trial chip.
+    const inTrial = Boolean(localStorage.getItem(DEMO_KEY));
 
     return (
 
@@ -24,7 +28,11 @@ white px-4 lg:px-7">
                 <div className="text-left">
                     <div className="text-sm font-medium">{user?.fullName}</div>
 
-                    <div className="text-xs text-slate-500">{user?.email}</div>
+                    {inTrial ? (
+                        <div className="text-xs font-medium text-amber-700">{t('وضع التجربة')}</div>
+                    ) : (
+                        <div className="text-xs text-slate-500">{user?.email}</div>
+                    )}
                 </div>
                 <button
                     title={t("تسجيل الخروج")}

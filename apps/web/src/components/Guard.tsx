@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 import { Loading } from './ui';
 
 export function AuthGuard({ children }: { children: ReactNode }) {
@@ -18,6 +19,7 @@ export function PermissionGuard({
     permission: string;
     children: ReactNode;
 }) {
+    const { t } = useI18n();
 
     const { can } = useAuth();
     if (!can(permission)) {
@@ -25,10 +27,10 @@ export function PermissionGuard({
         // app rather than as a boundary doing its job - the same reason a loading state exists.
         return (
             <div className="card" role="alert" dir="rtl" lang="ar">
-                <h2 className="text-lg font-semibold text-slate-800">لا تملك صلاحية لهذه الصفحة</h2>
+                <h2 className="text-lg font-semibold text-slate-800">{t('لا تملك صلاحية لهذه الصفحة')}</h2>
                 <p className="mt-2 text-sm text-slate-600">
-                    هذا الحساب لا يحمل صلاحية <code className="rounded bg-slate-100 px-1">{permission}</code>.
-                    الطلب نفسه مرفوض من الخادم أيضاً بالرمز 403، وليس هنا فقط.
+                    {t('هذا الحساب لا يحمل صلاحية')} <code className="rounded bg-slate-100 px-1">{permission}</code>.
+                    {t('الطلب نفسه مرفوض من الخادم أيضاً بالرمز 403، وليس هنا فقط.')}
                 </p>
                 <p className="mt-2 text-xs text-slate-500">
                     This account does not hold {permission}. The server refuses the same request with 403;

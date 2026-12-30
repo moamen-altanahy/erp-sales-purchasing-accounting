@@ -84,7 +84,7 @@ export default function Suppliers() {
                         </div>
                     ))}
                     <button className="btn-primary md:col-span-2" disabled={create.isPending}>
-                        حفظ
+                        {t('حفظ')}
                     </button>
                 </form>
             </Modal>

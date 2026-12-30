@@ -18,7 +18,7 @@ export default function Products() {
     const [form, setForm] = useState({
         name: '',
         category: '',
-        unit: 'قطعة',
+        unit: t('قطعة'),
         price: 0,
         cost: 0,
         stockQty: 0,

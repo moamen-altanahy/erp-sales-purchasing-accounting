@@ -29,4 +29,7 @@ transformer: numeric })
 
     @Column({ name: 'demo_expires_at', type: 'timestamptz', nullable: true }) demoExpiresAt: Date | null;
 
+    /** How many invoices the seed left in a trial company, so the write cap counts only the visitor. */
+    @Column({ name: 'demo_seeded_invoices', type: 'int', default: 0 }) demoSeededInvoices: number;
+
 }

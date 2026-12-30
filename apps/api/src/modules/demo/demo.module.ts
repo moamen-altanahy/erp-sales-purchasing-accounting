@@ -8,6 +8,8 @@ import { AccountingModule } from '../accounting/accounting.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { PurchasesModule } from '../purchases/purchases.module';
+import { ReturnsModule } from '../returns/returns.module';
 import { DemoController } from './demo.controller';
 import { DemoSessionService } from './demo-session.service';
 
@@ -18,6 +20,8 @@ import { DemoSessionService } from './demo-session.service';
         InventoryModule,
         InvoicesModule,
         PaymentsModule,
+        PurchasesModule,
+        ReturnsModule,
         ConfigModule,
         JwtModule.registerAsync({
             imports: [ConfigModule],

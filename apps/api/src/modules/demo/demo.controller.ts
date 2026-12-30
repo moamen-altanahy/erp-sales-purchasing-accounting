@@ -59,7 +59,7 @@ export class DemoController {
     @Throttle({ default: { limit: 5, ttl: 60_000 } })
     @Post('session/reset')
     async resetSession(@CurrentUser() user: any) {
-        return this.sessions.reset({ companyId: user.companyId, isDemo: user.isDemo });
+        return this.sessions.reset({ companyId: user.companyId });
     }
 
     /** The row counts the seed produced, so the seed can be checked instead of assumed. */

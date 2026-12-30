@@ -23,7 +23,7 @@ instance.interceptors.response.use(
             localStorage.removeItem('erp_user');
             if (!location.pathname.includes('/login')) location.href = '/login';
         }
-        const message = error.response?.data?.message || error.message || 'تعذر تنفيذ الطلب';
+        const message = error.response?.data?.message || error.message || 'The request could not be completed';
         return Promise.reject(new Error(message));
     },
 );

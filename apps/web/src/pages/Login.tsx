@@ -11,9 +11,9 @@ import { startDemoSession } from '../components/DemoBanner';
 export default function Login() {
     const { user, login } = useAuth();
     const { t } = useI18n();
-    const [email, setEmail] = useState('demo.viewer@erp.local');
+    const [email, setEmail] = useState('');
 
-    const [password, setPassword] = useState('ReadOnly-2026-Viewer');
+    const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [starting, setStarting] = useState(false);
 
@@ -103,14 +103,6 @@ export default function Login() {
                     {t('جرّب النظام الآن، بدون تسجيل')}
                 </button>
 
-                <div className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                     {t('حساب تجريبي للقراءة فقط: demo.viewer@erp.local')}
-                     <br />
-
-                     {t('كلمة المرور: ReadOnly-2026-Viewer')}
-                     <br />
-                     {t('بيانات تجريبية بالكامل: هذا الحساب يقرأ فقط ولا يضيف أو يعدّل أو يعتمد أي شيء.')}
-                </div>
             </form>
          </div>
 
