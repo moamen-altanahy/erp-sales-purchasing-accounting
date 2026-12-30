@@ -31,6 +31,23 @@ const EN: Record<string, string> = {
     'القائمة': 'Menu',
     'عربي': 'Arabic',
     'إنجليزي': 'English',
+    // shared labels: statuses, empty states, the sign-in screen
+    'مسودة': 'Draft',
+    'مرحلة': 'Posted',
+    'مدفوعة جزئًيا': 'Part-paid',
+    'مدفوعة': 'Paid',
+    'ملغاة': 'Cancelled',
+    'معكوسة': 'Void',
+    'لا توجد بيانات': 'No data',
+    'نظام الشركة': 'Company system',
+    'المبيعات والمحاسبة والتقارير': 'Sales, accounting and reports',
+    'البريد الإلكتروني': 'Email',
+    'كلمة المرور': 'Password',
+    'تسجيل الدخول': 'Sign in',
+    'حساب تجريبي للقراءة فقط: demo.viewer@erp.local': 'Read-only demo account: demo.viewer@erp.local',
+    'كلمة المرور: ReadOnly-2026-Viewer': 'Password: ReadOnly-2026-Viewer',
+    'بيانات تجريبية بالكامل: هذا الحساب يقرأ فقط ولا يضيف أو يعدّل أو يعتمد أي شيء.':
+        'Entirely demo data: this account only reads; it cannot add, edit or approve anything.',
 };
 
 export type Lang = 'en' | 'ar';

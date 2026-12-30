@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 export function PageHeader({
 
@@ -36,9 +37,10 @@ export function Loading() {
     );
 }
 
-export function Empty({ text = 'لا توجد بيانات' }: { text?: string }) {
+export function Empty({ text }: { text?: string }) {
+    const { t } = useI18n();
     return (
-         <div className="p-10 text-center text-sm text-slate-500">{text}</div>
+         <div className="p-10 text-center text-sm text-slate-500">{t(text ?? 'لا توجد بيانات')}</div>
     );
 }
 
@@ -78,6 +80,7 @@ shadow-xl">
 }
 
 export function Badge({ status }: { status: string }) {
+    const { t } = useI18n();
     const labels: Record<string, string> = {
          draft: 'مسودة',
          posted: 'مرحلة',
@@ -106,7 +109,7 @@ export function Badge({ status }: { status: string }) {
              }`}
 
          >
-             {labels[status] || status}
+             {t(labels[status] || status)}
          </span>
     );
 }
