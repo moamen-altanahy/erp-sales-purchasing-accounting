@@ -1,4 +1,4 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Header, Inject } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, MoreThan, Repository } from 'typeorm';
@@ -22,6 +22,10 @@ export class StatusController {
 
     @Public()
     @Get()
+    // The portfolio asks this from every card and our own watch asks it on a timer. The answer
+    // holds for minutes, so the edge answers it and no function runs: Fluid CPU is only spent
+    // while code is running, and a cached response runs nothing.
+    @Header('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
     async status() {
         const dbStart = process.hrtime.bigint();
         let dbOk = true;
