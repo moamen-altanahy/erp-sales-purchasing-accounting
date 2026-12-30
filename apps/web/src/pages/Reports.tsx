@@ -5,8 +5,10 @@ import { money, today } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { Loading, PageHeader } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 
 export default function Reports() {
+    const { t } = useI18n();
     const { can } = useAuth();
     const [from, setFrom] = useState(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
     const [to, setTo] = useState(today());
@@ -50,21 +52,21 @@ export default function Reports() {
     }
 
     const stats = [
-        ['إجمالي المبيعات', summary.data?.summary?.total],
-        ['المدفوع', summary.data?.summary?.paid],
-        ['المستحق', summary.data?.summary?.outstanding],
-        ['صافي الربح', profit.data?.netProfit],
+        [t('إجمالي المبيعات'), summary.data?.summary?.total],
+        [t('المدفوع'), summary.data?.summary?.paid],
+        [t('المستحق'), summary.data?.summary?.outstanding],
+        [t('صافي الربح'), profit.data?.netProfit],
     ];
 
     const tabs: string[][] = [
-        ['products', 'حسب الصنف'],
-        ['customers', 'حسب العميل'],
-        ['profit', 'الأرباح والخسائر'],
-        ['aging', 'أعمار الديون'],
+        ['products', t('حسب الصنف')],
+        ['customers', t('حسب العميل')],
+        ['profit', t('الأرباح والخسائر')],
+        ['aging', t('أعمار الديون')],
     ];
     if (finance) {
-        tabs.push(['balance', 'المركز المالي']);
-        tabs.push(['cash', 'التدفقات النقدية']);
+        tabs.push(['balance', t('المركز المالي')]);
+        tabs.push(['cash', t('التدفقات النقدية')]);
     }
 
     const bs = balance.data;
@@ -72,19 +74,19 @@ export default function Reports() {
 
     return (
         <>
-            <PageHeader title="التقارير والتحليلات" description="تحليل المبيعات والعملاء والربحية والقوائم المالية" />
+            <PageHeader title={t('التقارير والتحليلات')} description={t('تحليل المبيعات والعملاء والربحية والقوائم المالية')} />
 
             <div className="card mb-5 grid gap-4 md:grid-cols-3">
                 <div>
-                    <label className="label">من</label>
+                    <label className="label">{t('من')}</label>
                     <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
                 </div>
                 <div>
-                    <label className="label">إلى</label>
+                    <label className="label">{t('إلى')}</label>
                     <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
                 </div>
                 <div>
-                    <label className="label">تاريخ المركز المالي</label>
+                    <label className="label">{t('تاريخ المركز المالي')}</label>
                     <input className="input" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
                 </div>
             </div>
@@ -111,11 +113,11 @@ export default function Reports() {
                     rows={products.data || []}
                     columns={[
                         { key: 'sku', title: 'SKU' },
-                        { key: 'name', title: 'الصنف' },
-                        { key: 'quantity', title: 'الكمية' },
-                        { key: 'netSales', title: 'صافي المبيعات', render: (row: any) => money(row.netSales) },
-                        { key: 'cost', title: 'التكلفة', render: (row: any) => money(row.cost) },
-                        { key: 'profit', title: 'الربح', render: (row: any) => money(row.profit) },
+                        { key: 'name', title: t('الصنف') },
+                        { key: 'quantity', title: t('الكمية') },
+                        { key: 'netSales', title: t('صافي المبيعات'), render: (row: any) => money(row.netSales) },
+                        { key: 'cost', title: t('التكلفة'), render: (row: any) => money(row.cost) },
+                        { key: 'profit', title: t('الربح'), render: (row: any) => money(row.profit) },
                     ]}
                 />
             )}
@@ -124,12 +126,12 @@ export default function Reports() {
                 <DataTable
                     rows={customers.data || []}
                     columns={[
-                        { key: 'code', title: 'الكود' },
-                        { key: 'name', title: 'العميل' },
-                        { key: 'invoices', title: 'الفواتير' },
-                        { key: 'sales', title: 'المبيعات', render: (row: any) => money(row.sales) },
-                        { key: 'paid', title: 'المدفوع', render: (row: any) => money(row.paid) },
-                        { key: 'outstanding', title: 'المستحق', render: (row: any) => money(row.outstanding) },
+                        { key: 'code', title: t('الكود') },
+                        { key: 'name', title: t('العميل') },
+                        { key: 'invoices', title: t('الفواتير') },
+                        { key: 'sales', title: t('المبيعات'), render: (row: any) => money(row.sales) },
+                        { key: 'paid', title: t('المدفوع'), render: (row: any) => money(row.paid) },
+                        { key: 'outstanding', title: t('المستحق'), render: (row: any) => money(row.outstanding) },
                     ]}
                 />
             )}
@@ -138,25 +140,25 @@ export default function Reports() {
                 <>
                     <div className="mb-4 grid gap-4 md:grid-cols-3">
                         <div className="card">
-                            <div className="text-sm text-slate-500">الإيرادات</div>
+                            <div className="text-sm text-slate-500">{t('الإيرادات')}</div>
                             <div className="mt-2 text-xl font-bold text-green-700">{money(profit.data?.revenue || 0)}</div>
                         </div>
                         <div className="card">
-                            <div className="text-sm text-slate-500">المصروفات</div>
+                            <div className="text-sm text-slate-500">{t('المصروفات')}</div>
                             <div className="mt-2 text-xl font-bold text-red-700">{money(profit.data?.expenses || 0)}</div>
                         </div>
                         <div className="card">
-                            <div className="text-sm text-slate-500">صافي الربح</div>
+                            <div className="text-sm text-slate-500">{t('صافي الربح')}</div>
                             <div className="mt-2 text-xl font-bold">{money(profit.data?.netProfit || 0)}</div>
                         </div>
                     </div>
                     <DataTable
                         rows={profit.data?.rows || []}
                         columns={[
-                            { key: 'code', title: 'الحساب' },
-                            { key: 'name', title: 'الاسم' },
-                            { key: 'type', title: 'النوع', render: (row: any) => (row.type === 'revenue' ? 'إيراد' : 'مصروف') },
-                            { key: 'amount', title: 'المبلغ', render: (row: any) => money(row.amount) },
+                            { key: 'code', title: t('الحساب') },
+                            { key: 'name', title: t('الاسم') },
+                            { key: 'type', title: t('النوع'), render: (row: any) => (row.type === 'revenue' ? t('إيراد') : t('مصروف')) },
+                            { key: 'amount', title: t('المبلغ'), render: (row: any) => money(row.amount) },
                         ]}
                     />
                 </>
@@ -166,14 +168,14 @@ export default function Reports() {
                 <DataTable
                     rows={aging.data || []}
                     columns={[
-                        { key: 'code', title: 'الكود' },
-                        { key: 'name', title: 'العميل' },
-                        { key: 'current', title: 'غير مستحق', render: (row: any) => money(row.current) },
-                        { key: 'days1To30', title: '1-30 يوم', render: (row: any) => money(row.days1To30) },
-                        { key: 'days31To60', title: '31-60 يوم', render: (row: any) => money(row.days31To60) },
-                        { key: 'days61To90', title: '61-90 يوم', render: (row: any) => money(row.days61To90) },
-                        { key: 'over90', title: 'أكثر من 90', render: (row: any) => money(row.over90) },
-                        { key: 'total', title: 'الإجمالي', render: (row: any) => money(row.total) },
+                        { key: 'code', title: t('الكود') },
+                        { key: 'name', title: t('العميل') },
+                        { key: 'current', title: t('غير مستحق'), render: (row: any) => money(row.current) },
+                        { key: 'days1To30', title: t('1-30 يوم'), render: (row: any) => money(row.days1To30) },
+                        { key: 'days31To60', title: t('31-60 يوم'), render: (row: any) => money(row.days31To60) },
+                        { key: 'days61To90', title: t('61-90 يوم'), render: (row: any) => money(row.days61To90) },
+                        { key: 'over90', title: t('أكثر من 90'), render: (row: any) => money(row.over90) },
+                        { key: 'total', title: t('الإجمالي'), render: (row: any) => money(row.total) },
                     ]}
                 />
             )}
@@ -185,28 +187,28 @@ export default function Reports() {
                         <>
                             <div className="mb-4 grid gap-4 md:grid-cols-3">
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">إجمالي الأصول</div>
+                                    <div className="text-sm text-slate-500">{t('إجمالي الأصول')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(bs.totalAssets)}</div>
                                 </div>
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">إجمالي الالتزامات</div>
+                                    <div className="text-sm text-slate-500">{t('إجمالي الالتزامات')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(bs.totalLiabilities)}</div>
                                 </div>
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">حقوق الملكية</div>
+                                    <div className="text-sm text-slate-500">{t('حقوق الملكية')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(bs.totalEquity)}</div>
                                 </div>
                             </div>
                             <div className="card mb-5 text-sm">
                                 {bs.balanced ? (
-                                    <span className="text-green-700">الميزانية متوازنة: الأصول = الالتزامات + حقوق الملكية</span>
+                                    <span className="text-green-700">{t('الميزانية متوازنة: الأصول = الالتزامات + حقوق الملكية')}</span>
                                 ) : (
-                                    <span className="text-red-700">تحذير: الميزانية غير متوازنة</span>
+                                    <span className="text-red-700">{t('تحذير: الميزانية غير متوازنة')}</span>
                                 )}
                             </div>
                             <div className="grid gap-5 md:grid-cols-2">
                                 <div className="card">
-                                    <h3 className="mb-3 font-bold">الأصول</h3>
+                                    <h3 className="mb-3 font-bold">{t('الأصول')}</h3>
                                     <table className="w-full text-sm">
                                         <tbody>
                                             {bs.assets.map((row: any) => (
@@ -219,7 +221,7 @@ export default function Reports() {
                                     </table>
                                 </div>
                                 <div className="card">
-                                    <h3 className="mb-3 font-bold">الالتزامات وحقوق الملكية</h3>
+                                    <h3 className="mb-3 font-bold">{t('الالتزامات وحقوق الملكية')}</h3>
                                     <table className="w-full text-sm">
                                         <tbody>
                                             {[...bs.liabilities, ...bs.equity].map((row: any, index: number) => (
@@ -244,25 +246,25 @@ export default function Reports() {
                         <>
                             <div className="mb-4 grid gap-4 md:grid-cols-3">
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">رصيد أول الفترة</div>
+                                    <div className="text-sm text-slate-500">{t('رصيد أول الفترة')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(cf.openingBalance)}</div>
                                 </div>
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">صافي التغير</div>
+                                    <div className="text-sm text-slate-500">{t('صافي التغير')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(cf.netChange)}</div>
                                 </div>
                                 <div className="card">
-                                    <div className="text-sm text-slate-500">رصيد آخر الفترة</div>
+                                    <div className="text-sm text-slate-500">{t('رصيد آخر الفترة')}</div>
                                     <div className="mt-2 text-xl font-bold">{money(cf.closingBalance)}</div>
                                 </div>
                             </div>
                             <DataTable
                                 rows={cf.lines || []}
                                 columns={[
-                                    { key: 'label', title: 'البند' },
-                                    { key: 'inflow', title: 'داخل', render: (row: any) => money(row.inflow) },
-                                    { key: 'outflow', title: 'خارج', render: (row: any) => money(row.outflow) },
-                                    { key: 'net', title: 'الصافي', render: (row: any) => money(row.net) },
+                                    { key: 'label', title: t('البند') },
+                                    { key: 'inflow', title: t('داخل'), render: (row: any) => money(row.inflow) },
+                                    { key: 'outflow', title: t('خارج'), render: (row: any) => money(row.outflow) },
+                                    { key: 'net', title: t('الصافي'), render: (row: any) => money(row.net) },
                                 ]}
                             />
                         </>
