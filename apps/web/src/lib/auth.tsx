@@ -85,6 +85,7 @@ const login = async (email: string, password: string) => {
 
 const logout = () => {
      localStorage.removeItem('erp_token');
+     localStorage.removeItem('erp_demo_expires');
      saveUser(null);
      location.href = '/login';
 };

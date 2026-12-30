@@ -27,6 +27,8 @@ class BoundaryLineDto {
     unitPrice: number;
 }
 import { Public } from '../../common/decorators/public.decorator';
+import { DemoSessionService } from './demo-session.service';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 /**
  * The guided demo a visitor can run inside the live app. Everything here is real: the same activity
@@ -36,7 +38,29 @@ import { Public } from '../../common/decorators/public.decorator';
 @ApiTags('demo')
 @Controller('demo')
 export class DemoController {
-    constructor(@InjectRepository(ActivityLog) private activity: Repository<ActivityLog>, private ds: DataSource) {}
+    constructor(
+        @InjectRepository(ActivityLog) private activity: Repository<ActivityLog>,
+        private ds: DataSource,
+        private sessions: DemoSessionService,
+    ) {}
+
+    /**
+     * One button, no signup: a visitor gets their own company, seeded, and a token for it.
+     * Throttled per IP so a curious visitor cannot fill the database with demo companies.
+     */
+    @Public()
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    @Post('session')
+    async startSession() {
+        return this.sessions.create();
+    }
+
+    /** Clears this visitor's play and hands back a fresh demo session. */
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    @Post('session/reset')
+    async resetSession(@CurrentUser() user: any) {
+        return this.sessions.reset({ companyId: user.companyId, isDemo: user.isDemo });
+    }
 
     /** The row counts the seed produced, so the seed can be checked instead of assumed. */
     @Public()

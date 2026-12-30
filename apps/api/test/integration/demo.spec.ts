@@ -1,0 +1,158 @@
+/**
+ * The one-click demo session: a visitor presses one button and lands signed in, inside a company
+ * of their own with real documents in it. These tests hold the promises that makes possible:
+ * the data is there, it is only theirs, the writes are capped, reset starts over, and an expired
+ * demo leaves nothing behind.
+ */
+import request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+
+const run = process.env.RUN_INTEGRATION === '1';
+const describeIf = run ? describe : describe.skip;
+
+/** List endpoints answer with a bare array or a paged object, depending on the route. */
+const rows = (res: any): any[] => {
+    const body = res.body?.data;
+    if (Array.isArray(body)) return body;
+    return body?.items || body?.rows || body?.data || [];
+};
+
+describeIf('One-click demo session (integration)', () => {
+    let app: INestApplication;
+    let http: any;
+    let db: DataSource;
+    let adminToken: string;
+
+    beforeAll(async () => {
+        process.env.CACHE_DRIVER = process.env.CACHE_DRIVER || 'memory';
+        process.env.JWT_SECRET = process.env.JWT_SECRET || 'integration_secret';
+        const { createApp } = await import('../../src/main');
+        const { runSeed } = await import('../../src/seed/seed');
+        app = await createApp();
+        await app.init();
+        try {
+            await runSeed(app);
+        } catch {
+            // a second run against an already seeded database is a no-op
+        }
+        http = app.getHttpServer();
+        db = app.get(DataSource);
+        const login = await request(http).post('/api/auth/login').send({ email: 'admin@erp.local', password: 'Admin@123' });
+        adminToken = login.body.data.accessToken;
+    }, 120000);
+
+    afterAll(async () => {
+        if (app) await app.close();
+    });
+
+    const startDemo = async () => {
+        const res = await request(http).post('/api/demo/session');
+        expect(res.status).toBe(201);
+        return res.body.data;
+    };
+
+    it('hands a visitor their own company, seeded, with a token that works', async () => {
+        const session = await startDemo();
+        expect(session.accessToken).toBeTruthy();
+        expect(session.company.id).toBeTruthy();
+        expect(new Date(session.expiresAt).getTime()).toBeGreaterThan(Date.now());
+
+        const me = await request(http).get('/api/auth/me').set('Authorization', `Bearer ${session.accessToken}`);
+        expect(me.status).toBe(200);
+        expect(me.body.data.companyId).toBe(session.company.id);
+
+        const customers = await request(http).get('/api/customers').set('Authorization', `Bearer ${session.accessToken}`);
+        const products = await request(http).get('/api/products').set('Authorization', `Bearer ${session.accessToken}`);
+        const invoices = await request(http).get('/api/invoices').set('Authorization', `Bearer ${session.accessToken}`);
+        const entries = await request(http).get('/api/accounting/entries').set('Authorization', `Bearer ${session.accessToken}`);
+        const movements = await request(http).get('/api/inventory/movements').set('Authorization', `Bearer ${session.accessToken}`);
+
+        expect(rows(customers).length).toBe(8);
+        expect(rows(products).length).toBe(10);
+        expect(rows(invoices).length).toBe(6);
+        expect(rows(entries).length).toBeGreaterThanOrEqual(6);
+        expect(rows(movements).length).toBeGreaterThanOrEqual(10);
+    }, 60000);
+
+    it('keeps the demo and the real company out of each other', async () => {
+        const session = await startDemo();
+        const demoHeader = { Authorization: `Bearer ${session.accessToken}` };
+        const adminHeader = { Authorization: `Bearer ${adminToken}` };
+
+        const demoCustomers = rows(await request(http).get('/api/customers').set(demoHeader)).map((c: any) => c.id);
+        const realCustomers = rows(await request(http).get('/api/customers').set(adminHeader)).map((c: any) => c.id);
+        expect(demoCustomers.length).toBeGreaterThan(0);
+        expect(realCustomers.length).toBeGreaterThan(0);
+        expect(demoCustomers.filter((id: string) => realCustomers.includes(id))).toEqual([]);
+
+        // A real row is not reachable from the demo, and a demo row is not reachable from the real
+        // company: both are looked up by id inside the caller's own company.
+        const demoInvoice = rows(await request(http).get('/api/invoices').set(demoHeader))[0];
+        const realInvoice = rows(await request(http).get('/api/invoices').set(adminHeader))[0];
+        if (realInvoice) {
+            const peek = await request(http).get(`/api/invoices/${realInvoice.id}`).set(demoHeader);
+            expect(peek.status).toBe(404);
+        }
+        if (demoInvoice) {
+            const peek = await request(http).get(`/api/invoices/${demoInvoice.id}`).set(adminHeader);
+            expect(peek.status).toBe(404);
+        }
+    }, 60000);
+
+    it('caps the writes and points the visitor at the reset', async () => {
+        const session = await startDemo();
+        const header = { Authorization: `Bearer ${session.accessToken}` };
+        const customer = rows(await request(http).get('/api/customers').set(header))[0];
+        const product = rows(await request(http).get('/api/products').set(header))[0];
+        const today = new Date().toISOString().slice(0, 10);
+        const body = { customerId: customer.id, date: today, dueDate: today, items: [{ productId: product.id, quantity: 1 }] };
+
+        const codes: number[] = [];
+        for (let i = 0; i < 7; i++) {
+            const res = await request(http).post('/api/invoices').set(header).send(body);
+            codes.push(res.status);
+            if (res.status === 400) {
+                expect(String(res.body.message)).toContain('capped at 12 invoices');
+                expect(String(res.body.message)).toContain('Reset demo');
+            }
+        }
+        // Six are seeded, so the next six fit and the seventh is refused.
+        expect(codes.slice(0, 6)).toEqual([201, 201, 201, 201, 201, 201]);
+        expect(codes[6]).toBe(400);
+
+        const after = rows(await request(http).get('/api/invoices').set(header));
+        expect(after.length).toBe(12);
+    }, 90000);
+
+    it('resets to a fresh session with the seeded numbers back', async () => {
+        const session = await startDemo();
+        const header = { Authorization: `Bearer ${session.accessToken}` };
+        const fresh = await request(http).post('/api/demo/session/reset').set(header);
+        expect(fresh.status).toBe(201);
+        expect(fresh.body.data.company.id).not.toBe(session.company.id);
+
+        const freshHeader = { Authorization: `Bearer ${fresh.body.data.accessToken}` };
+        const invoices = rows(await request(http).get('/api/invoices').set(freshHeader));
+        expect(invoices.length).toBe(6);
+
+        // The old demo is gone with its rows, not just hidden.
+        const left = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [session.company.id]);
+        expect(left[0].n).toBe(0);
+    }, 60000);
+
+    it('sweeps an expired demo out of the database, children included', async () => {
+        const expired = await startDemo();
+        await db.query(`UPDATE companies SET demo_expires_at = now() - interval '1 minute' WHERE id = $1`, [expired.company.id]);
+
+        const next = await startDemo(); // create() sweeps first
+        expect(next.company.id).not.toBe(expired.company.id);
+
+        const company = await db.query(`SELECT count(*)::int AS n FROM companies WHERE id = $1`, [expired.company.id]);
+        const invoices = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [expired.company.id]);
+        const customers = await db.query(`SELECT count(*)::int AS n FROM customers WHERE company_id = $1`, [expired.company.id]);
+        expect(company[0].n).toBe(0);
+        expect(invoices[0].n).toBe(0);
+        expect(customers[0].n).toBe(0);
+    }, 60000);
+});

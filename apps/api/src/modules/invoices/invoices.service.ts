@@ -8,6 +8,7 @@ import { Customer } from '../customers/customer.entity';
 import { CreateInvoiceDto, InvoiceQueryDto, InvoiceItemDto, UpdateInvoiceDto } from './dto/invoice.dto';
 import { AccountingService, ACC } from '../accounting/accounting.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { MAX_INVOICES_PER_DEMO, DEMO_WRITE_CAP_MESSAGE } from '../demo/demo.constants';
 import { CoreService } from '../core/core.service';
 import { invoiceHtml } from './invoice-pdf';
 import { einvoicePayload } from './einvoice';
@@ -108,8 +109,21 @@ export class InvoicesService {
     }
   }
 
+  /**
+   * A demo company may only write so much before a visitor has to reset. Counted from the rows
+   * themselves rather than a counter that can drift, and only for demo companies: a real company
+   * is never capped.
+   */
+  private async assertDemoWriteAllowed(companyId: string) {
+    const rows = await this.ds.query(`SELECT is_demo FROM companies WHERE id = $1`, [companyId]);
+    if (!rows[0]?.is_demo) return;
+    const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [companyId]);
+    if (n >= MAX_INVOICES_PER_DEMO) throw new BadRequestException(DEMO_WRITE_CAP_MESSAGE);
+  }
+
   async create(user: U, dto: CreateInvoiceDto) {
     const companyId = user.companyId;
+    await this.assertDemoWriteAllowed(companyId);
     const saved = await this.ds.transaction(async (m) => {
       const customer = await m.getRepository(Customer).findOneBy({ id: dto.customerId, companyId, isActive: true });
       if (!customer) throw new BadRequestException('العميل غير صالح');

@@ -5,6 +5,8 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
+import { startDemoSession } from '../components/DemoBanner';
 
 export default function Login() {
     const { user, login } = useAuth();
@@ -13,6 +15,20 @@ export default function Login() {
 
     const [password, setPassword] = useState('ReadOnly-2026-Viewer');
     const [loading, setLoading] = useState(false);
+    const [starting, setStarting] = useState(false);
+
+    /** One click: the API builds a visitor their own seeded company and signs them in. */
+    const tryDemo = async () => {
+        setStarting(true);
+        try {
+            const session = await api.post('/demo/session');
+            startDemoSession(session);
+            location.href = '/';
+        } catch (error: any) {
+            toast.error(error.message);
+            setStarting(false);
+        }
+    };
 
     if (user) return <Navigate to="/" replace />;
 
@@ -75,6 +91,16 @@ export default function Login() {
 
                      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                      {t('تسجيل الدخول')}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={tryDemo}
+                    disabled={starting}
+                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+                >
+                    {starting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {t('جرّب النظام الآن، بدون تسجيل')}
                 </button>
 
                 <div className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">

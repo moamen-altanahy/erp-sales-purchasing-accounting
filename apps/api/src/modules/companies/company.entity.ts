@@ -24,4 +24,9 @@ transformer: numeric })
 
     @Column({ name: 'is_active', default: true }) isActive: boolean;
 
+    /** A visitor's demo company: seeded for them, swept when it expires, never mixed with real books. */
+    @Column({ name: 'is_demo', default: false }) isDemo: boolean;
+
+    @Column({ name: 'demo_expires_at', type: 'timestamptz', nullable: true }) demoExpiresAt: Date | null;
+
 }

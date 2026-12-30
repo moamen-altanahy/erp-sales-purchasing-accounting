@@ -15,6 +15,6 @@ import { AccountingModule } from '../accounting/accounting.module';
      providers: [PaymentsService],
      controllers: [PaymentsController],
 
-     exports: [TypeOrmModule],
+     exports: [PaymentsService, TypeOrmModule],
 })
 export class PaymentsModule {}
