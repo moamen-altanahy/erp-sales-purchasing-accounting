@@ -31,7 +31,6 @@ const EN: Record<string, string> = {
     'القائمة': 'Menu',
     'عربي': 'Arabic',
     'إنجليزي': 'English',
-    // shared labels: statuses, empty states, the sign-in screen
     'مسودة': 'Draft',
     'مرحلة': 'Posted',
     'مدفوعة جزئًيا': 'Part-paid',
@@ -46,8 +45,20 @@ const EN: Record<string, string> = {
     'تسجيل الدخول': 'Sign in',
     'حساب تجريبي للقراءة فقط: demo.viewer@erp.local': 'Read-only demo account: demo.viewer@erp.local',
     'كلمة المرور: ReadOnly-2026-Viewer': 'Password: ReadOnly-2026-Viewer',
-    'بيانات تجريبية بالكامل: هذا الحساب يقرأ فقط ولا يضيف أو يعدّل أو يعتمد أي شيء.':
-        'Entirely demo data: this account only reads; it cannot add, edit or approve anything.',
+    'بيانات تجريبية بالكامل: هذا الحساب يقرأ فقط ولا يضيف أو يعدّل أو يعتمد أي شيء.': 'Entirely demo data: this account only reads; it cannot add, edit or approve anything.',
+    'تم إنشاء العميل': 'Customer created',
+    'عميل جديد': 'New customer',
+    'ابحث باسم العميل': 'Search by customer name',
+    'الكود': 'Code',
+    'الاسم': 'Name',
+    'الهاتف': 'Phone',
+    'البريد': 'Email',
+    'حد الائتمان': 'Credit limit',
+    'إضافة عميل': 'Add a customer',
+    'اسم العميل': 'Customer name',
+    'العنوان': 'Address',
+    'الرقم الضريبي': 'Tax number',
+    'حفظ': 'Save',
 };
 
 export type Lang = 'en' | 'ar';
