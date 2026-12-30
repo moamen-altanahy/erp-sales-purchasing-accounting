@@ -17,7 +17,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { PurchasesService } from '../purchases/purchases.service';
 import { ReturnsService } from '../returns/returns.module';
 import { ALL_PERMISSIONS } from '../../common/constants/permissions';
-import { DEMO_HOURS, MAX_INVOICES_PER_DEMO, DEMO_WRITE_CAP_MESSAGE } from './demo.constants';
+import { DEMO_HOURS, MAX_INVOICES_PER_DEMO, DEMO_WRITE_CAP_MESSAGE, SEEDING } from './demo.constants';
 
 const CUSTOMERS = [
     'Nile Trading', 'Al Amal Est.', 'Knowledge Bookshop', 'Delta Supplies', 'Al Salam Stores',
@@ -153,6 +153,11 @@ export class DemoSessionService {
                 demoExpiresAt: new Date(Date.now() + DEMO_HOURS * 3600 * 1000),
             }),
         );
+
+        // While the seed runs, the cap must not apply to the seed's own invoices: the baseline it
+        // counts against is only known at the end. A sentinel keeps the cap out of the way, and the
+        // real count replaces it when the month is in place.
+        await this.ds.query(`UPDATE companies SET demo_seeded_invoices = $2 WHERE id = $1`, [company.id, SEEDING]);
 
         let user: User;
         try {
