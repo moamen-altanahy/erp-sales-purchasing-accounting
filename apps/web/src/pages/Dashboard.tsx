@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useI18n } from '../lib/i18n';
 import {
     AlertTriangle,
     Banknote,
@@ -23,6 +24,7 @@ import { Loading, PageHeader, Badge } from '../components/ui';
 import { DataTable } from '../components/DataTable';
 
 export default function Dashboard() {
+    const { t } = useI18n();
     const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
         queryKey: ['dashboard'],
         queryFn: () => api.get('/reports/dashboard'),
@@ -38,19 +40,19 @@ export default function Dashboard() {
         const busy = message.includes('Too Many Requests') || message.includes('429');
         return (
             <>
-                <PageHeader title="لوحة التحكم" description="ملخص الأداء المالي والمبيعات" />
+                <PageHeader title={t('لوحة التحكم')} description={t('ملخص الأداء المالي والمبيعات')} />
                 <div className="card space-y-3 text-center">
                     <AlertTriangle className="mx-auto h-8 w-8 text-amber-500" />
                     <p className="font-semibold">
-                        {busy ? 'الخادم مشغول الآن، لم تُحمّل الأرقام' : 'تعذر تحميل أرقام اللوحة'}
+                        {busy ? t('الخادم مشغول الآن، لم تُحمّل الأرقام') : t('تعذر تحميل أرقام اللوحة')}
                     </p>
                     <p className="text-sm text-slate-500" dir="auto">
                         {busy
-                            ? 'طلبات كثيرة في وقت واحد من نفس الشبكة. انتظر لحظة ثم أعد المحاولة.'
-                            : message || 'لم يصل رد من الخادم.'}
+                            ? t('طلبات كثيرة في وقت واحد من نفس الشبكة. انتظر لحظة ثم أعد المحاولة.')
+                            : message || t('لم يصل رد من الخادم.')}
                     </p>
                     <button className="btn" onClick={() => refetch()} disabled={isFetching}>
-                        {isFetching ? 'جارٍ إعادة المحاولة…' : 'إعادة المحاولة'}
+                        {isFetching ? t('جارٍ إعادة المحاولة…') : t('إعادة المحاولة')}
                     </button>
                 </div>
             </>
@@ -59,14 +61,14 @@ export default function Dashboard() {
 
     const cards = [
         {
-             title: 'مبيعات الشهر',
+             title: t('مبيعات الشهر'),
              value: money(data?.monthlySales),
 
              icon: Banknote,
              color: 'text-green-600 bg-green-50',
         },
         {
-             title: 'المبالغ المستحقة',
+             title: t('المبالغ المستحقة'),
              value: money(data?.receivables),
              icon: FileText,
 
@@ -74,14 +76,14 @@ export default function Dashboard() {
         },
 
          {
-              title: 'فواتير الشهر',
+              title: t('فواتير الشهر'),
 
               value: data?.monthlyInvoices || 0,
               icon: FileText,
               color: 'text-blue-600 bg-blue-50',
          },
          {
-              title: 'عملاء نشطون',
+              title: t('عملاء نشطون'),
 
               value: data?.activeCustomers || 0,
               icon: Users,
@@ -94,8 +96,8 @@ export default function Dashboard() {
          <>
 
               <PageHeader
-                title="لوحة التحكم"
-                description="ملخص الأداء المالي والمبيعات"
+                title={t('لوحة التحكم')}
+                description={t('ملخص الأداء المالي والمبيعات')}
               />
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -123,14 +125,14 @@ export default function Dashboard() {
 
 amber-50 p-4 text-amber-800">
                     <AlertTriangle />
-                    يوجد {data.lowStockCount} صنف وصل إلى حد إعادة الطلب.
+                    {t('يوجد')} {data.lowStockCount} {t('صنف وصل إلى حد إعادة الطلب.')}
 
     </div>
 )}
 
 <div className="mt-5 grid gap-5 xl:grid-cols-3">
     <div className="card xl:col-span-2">
-        <h2 className="mb-5 font-bold">المبيعات خلال 30 يوًما</h2>
+        <h2 className="mb-5 font-bold">{t('المبيعات خلال 30 يوًما')}</h2>
 
         <div className="h-72">
            <ResponsiveContainer width="100%" height="100%">
@@ -173,14 +175,14 @@ amber-50 p-4 text-amber-800">
 
     <div className="card">
 
-        <h2 className="mb-4 font-bold">الأصناف الأعلى مبيًعا</h2>
+        <h2 className="mb-4 font-bold">{t('الأصناف الأعلى مبيًعا')}</h2>
         <div className="space-y-4">
            {(data?.topProducts || []).map((product: any) => (
                <div key={product.id} className="border-b pb-3 last:border-0">
                    <div className="font-medium">{product.name}</div>
 
                    <div className="mt-1 flex justify-between text-xs text-slate-500">
-                        <span>{product.quantity} قطعة</span>
+                        <span>{product.quantity} {t('قطعة')}</span>
                         <span>{money(product.sales)}</span>
                    </div>
 
@@ -192,15 +194,15 @@ amber-50 p-4 text-amber-800">
             </div>
 
             <div className="mt-5">
-                <h2 className="mb-4 font-bold">أحدث الفواتير</h2>
+                <h2 className="mb-4 font-bold">{t('أحدث الفواتير')}</h2>
                 <DataTable
                     rows={(data?.recentInvoices || []).map((invoice: any) => ({ ...invoice }))}
                     columns={[
-                        { key: 'number', title: 'الرقم' },
-                        { key: 'customerName', title: 'العميل' },
-                        { key: 'date', title: 'التاريخ' },
-                        { key: 'total', title: 'الإجمالي', render: (row: any) => money(row.total) },
-                        { key: 'status', title: 'الحالة', render: (row: any) => <Badge status={row.status} /> },
+                        { key: 'number', title: t('الرقم') },
+                        { key: 'customerName', title: t('العميل') },
+                        { key: 'date', title: t('التاريخ') },
+                        { key: 'total', title: t('الإجمالي'), render: (row: any) => money(row.total) },
+                        { key: 'status', title: t('الحالة'), render: (row: any) => <Badge status={row.status} /> },
                     ]}
                 />
             </div>

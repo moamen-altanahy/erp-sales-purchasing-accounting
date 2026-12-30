@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useI18n } from '../lib/i18n';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { Badge, Loading, PageHeader } from '../components/ui';
 import { DataTable } from '../components/DataTable';
 
 export default function Invoices() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
     const query = useQuery({
         queryKey: ['invoices'],
@@ -19,7 +21,7 @@ export default function Invoices() {
         mutationFn: (id: string) => api.post(`/invoices/${id}/post`),
         onSuccess: () => {
 
-             toast.success('تم ترحيل الفاتورة والقيد المحاسبي');
+             toast.success(t('تم ترحيل الفاتورة والقيد المحاسبي'));
              queryClient.invalidateQueries({ queryKey: ['invoices'] });
              queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         },
@@ -41,12 +43,12 @@ export default function Invoices() {
     return (
         <>
              <PageHeader
-                title="فواتير المبيعات"
+                title={t('فواتير المبيعات')}
                 action={
                     <Link className="btn-primary" to="/invoices/new">
 
                        <Plus className="h-4 w-4" />
-                       فاتورة جديدة
+                       {t('فاتورة جديدة')}
                     </Link>
                 }
              />
@@ -55,36 +57,36 @@ export default function Invoices() {
 
 rows={query.data?.items || []}
 columns={[
-    { key: 'number', title: 'رقم الفاتورة' },
+    { key: 'number', title: t('رقم الفاتورة') },
     {
 
          key: 'customer',
-         title: 'العميل',
+         title: t('العميل'),
          render: (row: any) => row.customer?.name,
     },
 
-    { key: 'date', title: 'التاريخ' },
+    { key: 'date', title: t('التاريخ') },
     {
          key: 'total',
-         title: 'الإجمالي',
+         title: t('الإجمالي'),
 
          render: (row: any) => money(row.total),
     },
     {
          key: 'paidAmount',
-         title: 'المدفوع',
+         title: t('المدفوع'),
          render: (row: any) => money(row.paidAmount),
     },
 
     {
          key: 'status',
-         title: 'الحالة',
+         title: t('الحالة'),
          render: (row: any) => <Badge status={row.status} />,
 
     },
     {
         key: 'actions',
-        title: 'إجراء',
+        title: t('إجراء'),
         render: (row: any) => {
             const canPost = row.status === 'draft';
             const canPdf = import.meta.env.VITE_ENABLE_PDF !== 'false';
@@ -95,10 +97,10 @@ columns={[
                     <button
                         className="btn-primary py-1"
                         onClick={() => {
-                            if (confirm('ترحيل الفاتورة وخصم المخزون؟')) post.mutate(row.id);
+                            if (confirm(t('ترحيل الفاتورة وخصم المخزون؟'))) post.mutate(row.id);
                         }}
                     >
-                        ترحيل
+                        {t('ترحيل')}
                     </button>
                 )}
                 {canPdf && (
