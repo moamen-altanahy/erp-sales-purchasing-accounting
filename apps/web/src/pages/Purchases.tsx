@@ -7,10 +7,12 @@ import { DataTable } from '../components/DataTable';
 import { Badge, Loading, Modal, PageHeader } from '../components/ui';
 import { money, today } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 
 const blankLine = { productId: '', quantity: 1, unitCost: 0, taxRate: 14 };
 
 export default function Purchases() {
+    const { t } = useI18n();
     const { can } = useAuth();
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export default function Purchases() {
     const create = useMutation({
         mutationFn: (body: any) => api.post('/purchases', body),
         onSuccess: () => {
-            toast.success('تم حفظ فاتورة الشراء كمسودة');
+            toast.success(t('تم حفظ فاتورة الشراء كمسودة'));
             setOpen(false);
             setForm({ supplierId: '', date: today(), supplierRef: '', notes: '', items: [{ ...blankLine }] });
             refresh();
@@ -42,7 +44,7 @@ export default function Purchases() {
     const post = useMutation({
         mutationFn: (id: string) => api.post(`/purchases/${id}/post`),
         onSuccess: () => {
-            toast.success('تم ترحيل فاتورة الشراء وتحديث المخزون والتكلفة');
+            toast.success(t('تم ترحيل فاتورة الشراء وتحديث المخزون والتكلفة'));
             refresh();
         },
         onError: (error: Error) => toast.error(error.message),
@@ -50,7 +52,7 @@ export default function Purchases() {
     const cancel = useMutation({
         mutationFn: (id: string) => api.post(`/purchases/${id}/cancel`),
         onSuccess: () => {
-            toast.success('تم إلغاء فاتورة الشراء');
+            toast.success(t('تم إلغاء فاتورة الشراء'));
             refresh();
         },
         onError: (error: Error) => toast.error(error.message),
@@ -58,7 +60,7 @@ export default function Purchases() {
     const pay = useMutation({
         mutationFn: (body: any) => api.post('/purchases/payments', body),
         onSuccess: () => {
-            toast.success('تم تسجيل الدفعة للمورد');
+            toast.success(t('تم تسجيل الدفعة للمورد'));
             setPayFor(null);
             setPayAmount('');
             refresh();
@@ -77,12 +79,12 @@ export default function Purchases() {
     return (
         <>
             <PageHeader
-                title="فواتير الشراء"
-                description="شراء الأصناف من الموردين، مع تحديث المخزون ومتوسط التكلفة عند الترحيل"
+                title={t('فواتير الشراء')}
+                description={t('شراء الأصناف من الموردين، مع تحديث المخزون ومتوسط التكلفة عند الترحيل')}
                 action={
                     can('purchases.write') && (
                         <button className="btn-primary" onClick={() => setOpen(true)}>
-                            <Plus className="h-4 w-4" /> فاتورة شراء
+                            <Plus className="h-4 w-4" /> {t('فاتورة شراء')}
                         </button>
                     )
                 }
@@ -91,15 +93,15 @@ export default function Purchases() {
             <DataTable
                 rows={rows}
                 columns={[
-                    { key: 'number', title: 'الرقم' },
-                    { key: 'supplier', title: 'المورد', render: (row: any) => row.supplier?.name },
-                    { key: 'date', title: 'التاريخ' },
-                    { key: 'total', title: 'الإجمالي', render: (row: any) => money(row.total) },
-                    { key: 'paidAmount', title: 'المدفوع', render: (row: any) => money(row.paidAmount) },
-                    { key: 'status', title: 'الحالة', render: (row: any) => <Badge status={row.status} /> },
+                    { key: 'number', title: t('الرقم') },
+                    { key: 'supplier', title: t('المورد'), render: (row: any) => row.supplier?.name },
+                    { key: 'date', title: t('التاريخ') },
+                    { key: 'total', title: t('الإجمالي'), render: (row: any) => money(row.total) },
+                    { key: 'paidAmount', title: t('المدفوع'), render: (row: any) => money(row.paidAmount) },
+                    { key: 'status', title: t('الحالة'), render: (row: any) => <Badge status={row.status} /> },
                     {
                         key: 'actions',
-                        title: 'إجراءات',
+                        title: t('إجراءات'),
                         render: (row: any) => {
                             const canPostDraft = row.status === 'draft' && can('purchases.post');
                             const canPosted = row.status === 'posted' && can('purchases.post');
@@ -108,16 +110,16 @@ export default function Purchases() {
                             <div className="flex gap-2">
                                 {canPostDraft && (
                                     <button className="btn-secondary" onClick={() => post.mutate(row.id)}>
-                                        ترحيل
+                                        {t('ترحيل')}
                                     </button>
                                 )}
                                 {canPosted && (
                                     <>
                                         <button className="btn-secondary" onClick={() => setPayFor(row)}>
-                                            سداد
+                                            {t('سداد')}
                                         </button>
                                         <button className="btn-secondary" onClick={() => cancel.mutate(row.id)}>
-                                            إلغاء
+                                            {t('إلغاء')}
                                         </button>
                                     </>
                                 )}
@@ -128,7 +130,7 @@ export default function Purchases() {
                 ]}
             />
 
-            <Modal open={open} title="فاتورة شراء جديدة" onClose={() => setOpen(false)}>
+            <Modal open={open} title={t('فاتورة شراء جديدة')} onClose={() => setOpen(false)}>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -145,9 +147,9 @@ export default function Purchases() {
                 >
                     <div className="grid gap-4 md:grid-cols-2">
                         <div>
-                            <label className="label">المورد</label>
+                            <label className="label">{t('المورد')}</label>
                             <select className="input" value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })} required>
-                                <option value="">اختر المورد</option>
+                                <option value="">{t('اختر المورد')}</option>
                                 {(suppliers.data?.items || suppliers.data || []).map((s: any) => (
                                     <option key={s.id} value={s.id}>
                                         {s.name}
@@ -156,15 +158,15 @@ export default function Purchases() {
                             </select>
                         </div>
                         <div>
-                            <label className="label">التاريخ</label>
+                            <label className="label">{t('التاريخ')}</label>
                             <input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
                         </div>
                         <div>
-                            <label className="label">مرجع المورد</label>
+                            <label className="label">{t('مرجع المورد')}</label>
                             <input className="input" value={form.supplierRef} onChange={(e) => setForm({ ...form, supplierRef: e.target.value })} />
                         </div>
                         <div>
-                            <label className="label">ملاحظات</label>
+                            <label className="label">{t('ملاحظات')}</label>
                             <input className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                         </div>
                     </div>
@@ -174,7 +176,7 @@ export default function Purchases() {
                             <div key={index} className="grid gap-2 md:grid-cols-12">
                                 <div className="md:col-span-5">
                                     <select className="input" value={line.productId} onChange={(e) => updateLine(index, { productId: e.target.value })} required>
-                                        <option value="">اختر الصنف</option>
+                                        <option value="">{t('اختر الصنف')}</option>
                                         {(products.data?.items || products.data || []).map((p: any) => (
                                             <option key={p.id} value={p.id}>
                                                 {p.name}
@@ -203,19 +205,19 @@ export default function Purchases() {
                             </div>
                         ))}
                         <button type="button" className="btn-secondary" onClick={() => setForm({ ...form, items: [...form.items, { ...blankLine }] })}>
-                            <Plus className="h-4 w-4" /> سطر
+                            <Plus className="h-4 w-4" /> {t('سطر')}
                         </button>
                     </div>
 
                     <div className="mt-5 flex justify-end">
                         <button className="btn-primary" disabled={create.isPending}>
-                            حفظ المسودة
+                            {t('حفظ المسودة')}
                         </button>
                     </div>
                 </form>
             </Modal>
 
-            <Modal open={!!payFor} title={`سداد للمورد ${payFor?.number || ''}`} onClose={() => setPayFor(null)}>
+            <Modal open={!!payFor} title={`${t('سداد للمورد')} ${payFor?.number || ''}`} onClose={() => setPayFor(null)}>
                 <form
                     className="grid gap-4 md:grid-cols-2"
                     onSubmit={(event) => {
@@ -224,19 +226,19 @@ export default function Purchases() {
                     }}
                 >
                     <div>
-                        <label className="label">المبلغ</label>
+                        <label className="label">{t('المبلغ')}</label>
                         <input className="input" type="number" step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
                     </div>
                     <div>
-                        <label className="label">طريقة الدفع</label>
+                        <label className="label">{t('طريقة الدفع')}</label>
                         <select className="input" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-                            <option value="cash">نقدي</option>
-                            <option value="bank">بنك</option>
-                            <option value="cheque">شيك</option>
+                            <option value="cash">{t('نقدي')}</option>
+                            <option value="bank">{t('بنك')}</option>
+                            <option value="cheque">{t('شيك')}</option>
                         </select>
                     </div>
                     <button className="btn-primary md:col-span-2" disabled={pay.isPending}>
-                        تسجيل الدفعة
+                        {t('تسجيل الدفعة')}
                     </button>
                 </form>
             </Modal>

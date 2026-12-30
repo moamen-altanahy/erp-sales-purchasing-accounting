@@ -7,8 +7,10 @@ import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
 import { money, today } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 
 export default function Returns() {
+    const { t } = useI18n();
     const { can } = useAuth();
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
@@ -28,7 +30,7 @@ export default function Returns() {
     const create = useMutation({
         mutationFn: (body: any) => api.post('/returns', body),
         onSuccess: () => {
-            toast.success('تم تسجيل المرتجع وعكس القيد وتحديث المخزون');
+            toast.success(t('تم تسجيل المرتجع وعكس القيد وتحديث المخزون'));
             setOpen(false);
             setInvoiceId('');
             setQuantities({});
@@ -50,12 +52,12 @@ export default function Returns() {
     return (
         <>
             <PageHeader
-                title="مرتجعات المبيعات"
-                description="إرجاع أصناف من فاتورة مرحلة، مع إشعار دائن وعكس المخزون والتكلفة"
+                title={t('مرتجعات المبيعات')}
+                description={t('إرجاع أصناف من فاتورة مرحلة، مع إشعار دائن وعكس المخزون والتكلفة')}
                 action={
                     can('returns.write') && (
                         <button className="btn-primary" onClick={() => setOpen(true)}>
-                            <Plus className="h-4 w-4" /> مرتجع جديد
+                            <Plus className="h-4 w-4" /> {t('مرتجع جديد')}
                         </button>
                     )
                 }
@@ -64,16 +66,16 @@ export default function Returns() {
             <DataTable
                 rows={returns.data || []}
                 columns={[
-                    { key: 'number', title: 'الرقم' },
-                    { key: 'invoice', title: 'الفاتورة', render: (row: any) => row.invoice?.number },
-                    { key: 'date', title: 'التاريخ' },
-                    { key: 'total', title: 'الإجمالي', render: (row: any) => money(row.total) },
-                    { key: 'refundAmount', title: 'المردود', render: (row: any) => money(row.refundAmount) },
-                    { key: 'reason', title: 'السبب' },
+                    { key: 'number', title: t('الرقم') },
+                    { key: 'invoice', title: t('الفاتورة'), render: (row: any) => row.invoice?.number },
+                    { key: 'date', title: t('التاريخ') },
+                    { key: 'total', title: t('الإجمالي'), render: (row: any) => money(row.total) },
+                    { key: 'refundAmount', title: t('المردود'), render: (row: any) => money(row.refundAmount) },
+                    { key: 'reason', title: t('السبب') },
                 ]}
             />
 
-            <Modal open={open} title="مرتجع مبيعات" onClose={() => setOpen(false)}>
+            <Modal open={open} title={t('مرتجع مبيعات')} onClose={() => setOpen(false)}>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -85,9 +87,9 @@ export default function Returns() {
                 >
                     <div className="grid gap-4 md:grid-cols-2">
                         <div>
-                            <label className="label">الفاتورة</label>
+                            <label className="label">{t('الفاتورة')}</label>
                             <select className="input" value={invoiceId} onChange={(e) => { setInvoiceId(e.target.value); setQuantities({}); }} required>
-                                <option value="">اختر الفاتورة</option>
+                                <option value="">{t('اختر الفاتورة')}</option>
                                 {sellable.map((row: any) => (
                                     <option key={row.id} value={row.id}>
                                         {row.number} - {row.customer?.name}
@@ -96,14 +98,14 @@ export default function Returns() {
                             </select>
                         </div>
                         <div>
-                            <label className="label">طريقة رد المبلغ</label>
+                            <label className="label">{t('طريقة رد المبلغ')}</label>
                             <select className="input" value={refundMethod} onChange={(e) => setRefundMethod(e.target.value)}>
-                                <option value="cash">نقدي</option>
-                                <option value="bank">بنك</option>
+                                <option value="cash">{t('نقدي')}</option>
+                                <option value="bank">{t('بنك')}</option>
                             </select>
                         </div>
                         <div className="md:col-span-2">
-                            <label className="label">السبب</label>
+                            <label className="label">{t('السبب')}</label>
                             <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
                         </div>
                     </div>
@@ -112,10 +114,10 @@ export default function Returns() {
                         <table className="mt-5 w-full text-sm">
                             <thead>
                                 <tr className="text-slate-500">
-                                    <th className="text-right">الصنف</th>
-                                    <th>الكمية</th>
-                                    <th>مرتجع سابق</th>
-                                    <th>كمية الإرجاع</th>
+                                    <th className="text-right">{t('الصنف')}</th>
+                                    <th>{t('الكمية')}</th>
+                                    <th>{t('مرتجع سابق')}</th>
+                                    <th>{t('كمية الإرجاع')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -143,7 +145,7 @@ export default function Returns() {
 
                     <div className="mt-5 flex justify-end">
                         <button className="btn-primary" disabled={create.isPending || !invoiceId}>
-                            تسجيل المرتجع
+                            {t('تسجيل المرتجع')}
                         </button>
                     </div>
                 </form>
