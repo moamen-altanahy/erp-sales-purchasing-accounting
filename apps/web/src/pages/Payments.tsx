@@ -7,8 +7,10 @@ import { api } from '../lib/api';
 import { money, today } from '../lib/format';
 import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
+import { useI18n } from '../lib/i18n';
 
 export default function Payments() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
 
     const [open, setOpen] = useState(false);
@@ -38,7 +40,7 @@ export default function Payments() {
         mutationFn: () => api.post('/payments', form),
         onSuccess: () => {
 
-             toast.success('تم تسجيل التحصيل والقيد المحاسبي');
+             toast.success(t('تم تسجيل التحصيل والقيد المحاسبي'));
              setOpen(false);
              queryClient.invalidateQueries({ queryKey: ['payments'] });
              queryClient.invalidateQueries({ queryKey: ['open-invoices'] });
@@ -76,12 +78,12 @@ const submit = (event: FormEvent) => {
 return (
      <>
           <PageHeader
-            title="التحصيالت"
+            title={t('التحصيلات')}
 
             action={
                 <button className="btn-primary" onClick={() => setOpen(true)}>
                     <Plus className="h-4 w-4" />
-                    سند قبض
+                    {t('سند قبض')}
 
                 </button>
             }
@@ -91,43 +93,43 @@ return (
             rows={payments.data || []}
             columns={[
 
-                { key: 'number', title: 'رقم السند' },
+                { key: 'number', title: t('رقم السند') },
                 {
                     key: 'invoice',
-                    title: 'الفاتورة',
+                    title: t('الفاتورة'),
 
                     render: (row: any) => row.invoice?.number,
 
          },
          {
               key: 'customer',
-              title: 'العميل',
+              title: t('العميل'),
 
               render: (row: any) => row.customer?.name,
          },
-         { key: 'date', title: 'التاريخ' },
+         { key: 'date', title: t('التاريخ') },
          {
 
               key: 'amount',
-              title: 'المبلغ',
+              title: t('المبلغ'),
               render: (row: any) => money(row.amount),
          },
 
-         { key: 'paymentMethod', title: 'الطريقة' },
+         { key: 'paymentMethod', title: t('الطريقة') },
          {
               key: 'status',
-              title: 'الحالة',
+              title: t('الحالة'),
 
-              render: (row: any) => (row.isCancelled ? 'ملغي' : 'ساري')
+              render: (row: any) => (row.isCancelled ? t('ملغي') : t('ساري'))
          },
     ]}
 />
 
-<Modal open={open} title="تسجيل سند قبض" onClose={() => setOpen(false)}>
+<Modal open={open} title={t('تسجيل سند قبض')} onClose={() => setOpen(false)}>
     <form onSubmit={submit} className="space-y-4">
 
          <div>
-              <label className="label">الفاتورة</label>
+              <label className="label">{t('الفاتورة')}</label>
               <select
                   className="input"
 
@@ -136,10 +138,10 @@ return (
                   required
               >
 
-                  <option value="">اختر الفاتورة</option>
+                  <option value="">{t('اختر الفاتورة')}</option>
                   {openInvoices.map((invoice: any) => (
                    <option key={invoice.id} value={invoice.id}>
-                        {invoice.number} - {invoice.customer?.name} - متبقي
+                        {invoice.number} - {invoice.customer?.name} - {t('متبقي')}
                         {money(Number(invoice.total) - Number(invoice.paidAmount))}
 
                    </option>
@@ -149,7 +151,7 @@ return (
          <div className="grid gap-4 md:grid-cols-2">
               <div>
 
-                  <label className="label">التاريخ</label>
+                  <label className="label">{t('التاريخ')}</label>
 
     <input
         className="input"
@@ -164,7 +166,7 @@ return (
     />
 </div>
 <div>
-    <label className="label">المبلغ</label>
+    <label className="label">{t('المبلغ')}</label>
 
     <input
         className="input"
@@ -181,7 +183,7 @@ return (
 
 </div>
 <div>
-    <label className="label">طريقة الدفع</label>
+    <label className="label">{t('طريقة الدفع')}</label>
     <select
 
         className="input"
@@ -191,15 +193,15 @@ return (
 
         }
     >
-        <option value="cash">نقدي</option>
-        <option value="bank">تحويل بنكي</option>
-        <option value="card">بطاقة</option>
+        <option value="cash">{t('نقدي')}</option>
+        <option value="bank">{t('تحويل بنكي')}</option>
+        <option value="card">{t('بطاقة')}</option>
 
-        <option value="cheque">شيك</option>
+        <option value="cheque">{t('شيك')}</option>
     </select>
 </div>
 <div>
-    <label className="label">المرجع</label>
+    <label className="label">{t('المرجع')}</label>
     <input
 
         className="input"
@@ -212,7 +214,7 @@ return (
                            />
                        </div>
                     </div>
-                    <button className="btn-primary w-full">حفظ وترحيل</button>
+                    <button className="btn-primary w-full">{t('حفظ وترحيل')}</button>
 
                 </form>
             </Modal>

@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Plus } from 'lucide-react';
@@ -8,6 +9,7 @@ import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
 
 export default function Companies() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
     const [form, setForm] = useState({
@@ -30,7 +32,7 @@ export default function Companies() {
     const create = useMutation({
         mutationFn: () => api.post('/companies', form),
         onSuccess: () => {
-             toast.success('تم إنشاء الشركة');
+             toast.success(t('تم إنشاء الشركة'));
              setOpen(false);
 
              queryClient.invalidateQueries({ queryKey: ['companies'] });
@@ -50,13 +52,13 @@ return (
      <>
           <PageHeader
 
-            title="الشركات"
-            description="إدارة الشركات داخل النظام"
+            title={t('الشركات')}
+            description={t('إدارة الشركات داخل النظام')}
             action={
                  <button className="btn-primary" onClick={() => setOpen(true)}>
 
                       <Plus className="h-4 w-4" />
-                      شركة جديدة
+                      {t('شركة جديدة')}
                  </button>
             }
 
@@ -65,31 +67,31 @@ return (
           <DataTable
             rows={query.data || []}
             columns={[
-                 { key: 'name', title: 'اسم الشركة' },
-                 { key: 'taxNumber', title: 'الرقم الضريبي' },
+                 { key: 'name', title: t('اسم الشركة') },
+                 { key: 'taxNumber', title: t('الرقم الضريبي') },
 
-                 { key: 'phone', title: 'الهاتف' },
-                 { key: 'currency', title: 'العملة' },
+                 { key: 'phone', title: t('الهاتف') },
+                 { key: 'currency', title: t('العملة') },
                  {
                       key: 'isActive',
 
-                      title: 'الحالة',
-                      render: (row: any) => (row.isActive ? 'نشطة' : 'موقوفة')
+                      title: t('الحالة'),
+                      render: (row: any) => (row.isActive ? t('نشطة') : t('موقوفة'))
                  },
             ]}
 
           />
 
-          <Modal open={open} title="إضافة شركة" onClose={() => setOpen(false)}>
+          <Modal open={open} title={t('إضافة شركة')} onClose={() => setOpen(false)}>
             <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
                  {[
 
-                      ['name', 'اسم الشركة'],
-                      ['legalName', 'الاسم القانوني'],
-                      ['taxNumber', 'الرقم الضريبي'],
-                      ['phone', 'الهاتف'],
-                      ['email', 'البريد'],
-                      ['address', 'العنوان'],
+                      ['name', t('اسم الشركة')],
+                      ['legalName', t('الاسم القانوني')],
+                      ['taxNumber', t('الرقم الضريبي')],
+                      ['phone', t('الهاتف')],
+                      ['email', t('البريد')],
+                      ['address', t('العنوان')],
 
                  ].map(([key, label]) => (
                       <div key={key}>
@@ -108,7 +110,7 @@ return (
                     ))}
 
                     <div>
-                       <label className="label">العملة</label>
+                       <label className="label">{t('العملة')}</label>
                        <input
                             className="input"
 
@@ -120,7 +122,7 @@ return (
 
                     </div>
                     <div>
-                       <label className="label">الضريبة %</label>
+                       <label className="label">{t('الضريبة %')}</label>
                        <input
                             className="input"
                             type="number"
@@ -133,7 +135,7 @@ return (
                        />
                     </div>
                     <button className="btn-primary md:col-span-2" disabled={create.isPending}>
-                       حفظ
+                       {t('حفظ')}
                     </button>
 
                 </form>
