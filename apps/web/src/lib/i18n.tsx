@@ -7,6 +7,7 @@
  * as it did when the app was Arabic-only.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { setNumberLocale } from './format';
 
 const EN: Record<string, string> = {
     'لوحة التحكم': 'Dashboard',
@@ -554,6 +555,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         document.documentElement.lang = lang;
         document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        setNumberLocale(lang);
         window.localStorage.setItem('erp.lang', lang);
     }, [lang]);
 

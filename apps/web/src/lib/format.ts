@@ -5,8 +5,16 @@
 // outside the isolate so it keeps its place on the RTL side.
 const isolate = (text: string) => `\u2066${text}\u2069`;
 
+// Digits follow the language: English reads Western digits, Arabic reads Arabic-Indic ones. The
+// locale is set once by the language provider, so every amount, count and date on the screen
+// changes with the switch instead of staying in the other language's numerals.
+let numberLocale = 'en-US';
+export const setNumberLocale = (lang: string) => {
+    numberLocale = lang === 'ar' ? 'ar-EG' : 'en-US';
+};
+
 const currencySymbol = (currency: string) => {
-    const parts = new Intl.NumberFormat('ar-EG', {
+    const parts = new Intl.NumberFormat(numberLocale, {
         style: 'currency',
         currency,
     }).formatToParts(0);
@@ -15,7 +23,7 @@ const currencySymbol = (currency: string) => {
 };
 
 export const money = (value: number | string, currency = 'EGP') => {
-    const amount = new Intl.NumberFormat('en-US', {
+    const amount = new Intl.NumberFormat(numberLocale, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     }).format(Number(value || 0));
@@ -25,13 +33,13 @@ export const money = (value: number | string, currency = 'EGP') => {
 
 export const number = (value: number | string, digits = 2) =>
     isolate(
-        new Intl.NumberFormat('en-US', {
+        new Intl.NumberFormat(numberLocale, {
             maximumFractionDigits: digits,
         }).format(Number(value || 0)),
     );
 
 export const date = (value?: string | Date) =>
-    value ? isolate(new Intl.DateTimeFormat('en-GB').format(new Date(value))) : '-';
+    value ? isolate(new Intl.DateTimeFormat(numberLocale === 'ar-EG' ? 'ar-EG' : 'en-GB').format(new Date(value))) : '-';
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
