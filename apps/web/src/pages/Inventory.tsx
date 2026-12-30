@@ -6,18 +6,21 @@ import { DataTable } from '../components/DataTable';
 import { Loading, Modal, PageHeader } from '../components/ui';
 import { money, number, today } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 
-const labels: Record<string, string> = {
-    opening: 'رصيد افتتاحي',
-    sale: 'بيع',
-    sale_cancel: 'إلغاء بيع',
-    sale_return: 'مرتجع بيع',
-    purchase: 'شراء',
-    purchase_cancel: 'إلغاء شراء',
-    adjustment: 'تسوية جرد',
-};
+const labelsFor = (t: (arabic: string) => string): Record<string, string> => ({
+    opening: t('رصيد افتتاحي'),
+    sale: t('بيع'),
+    sale_cancel: t('إلغاء بيع'),
+    sale_return: t('مرتجع بيع'),
+    purchase: t('شراء'),
+    purchase_cancel: t('إلغاء شراء'),
+    adjustment: t('تسوية جرد'),
+});
 
 export default function Inventory() {
+    const { t } = useI18n();
+    const labels = labelsFor(t);
     const { can } = useAuth();
     const queryClient = useQueryClient();
     const [tab, setTab] = useState('movements');
@@ -31,7 +34,7 @@ export default function Inventory() {
     const adjust = useMutation({
         mutationFn: (body: any) => api.post('/inventory/adjust', body),
         onSuccess: () => {
-            toast.success('تم تسجيل تسوية الجرد');
+            toast.success(t('تم تسجيل تسوية الجرد'));
             setOpen(false);
             queryClient.invalidateQueries({ queryKey: ['inventory'] });
             queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -44,12 +47,12 @@ export default function Inventory() {
     return (
         <>
             <PageHeader
-                title="المخزون والحركات"
-                description="كل حركة مخزون مسجلة، مع تقييم المخزون وتسوية الجرد"
+                title={t('المخزون والحركات')}
+                description={t('كل حركة مخزون مسجلة، مع تقييم المخزون وتسوية الجرد')}
                 action={
                     can('products.write') && (
                         <button className="btn-primary" onClick={() => setOpen(true)}>
-                            تسوية جرد
+                            {t('تسوية جرد')}
                         </button>
                     )
                 }
@@ -57,10 +60,10 @@ export default function Inventory() {
 
             <div className="mb-4 flex gap-2">
                 <button className={tab === 'movements' ? 'btn-primary' : 'btn-secondary'} onClick={() => setTab('movements')}>
-                    حركات المخزون
+                    {t('حركات المخزون')}
                 </button>
                 <button className={tab === 'valuation' ? 'btn-primary' : 'btn-secondary'} onClick={() => setTab('valuation')}>
-                    تقييم المخزون
+                    {t('تقييم المخزون')}
                 </button>
             </div>
 
@@ -68,12 +71,12 @@ export default function Inventory() {
                 <DataTable
                     rows={movements.data || []}
                     columns={[
-                        { key: 'date', title: 'التاريخ' },
-                        { key: 'productName', title: 'الصنف' },
-                        { key: 'type', title: 'النوع', render: (row: any) => labels[row.type] || row.type },
-                        { key: 'quantity', title: 'الكمية', render: (row: any) => number(row.quantity, 3) },
-                        { key: 'balanceAfter', title: 'الرصيد بعد', render: (row: any) => number(row.balanceAfter, 3) },
-                        { key: 'note', title: 'المرجع' },
+                        { key: 'date', title: t('التاريخ') },
+                        { key: 'productName', title: t('الصنف') },
+                        { key: 'type', title: t('النوع'), render: (row: any) => labels[row.type] || row.type },
+                        { key: 'quantity', title: t('الكمية'), render: (row: any) => number(row.quantity, 3) },
+                        { key: 'balanceAfter', title: t('الرصيد بعد'), render: (row: any) => number(row.balanceAfter, 3) },
+                        { key: 'note', title: t('المرجع') },
                     ]}
                 />
             )}
@@ -81,23 +84,23 @@ export default function Inventory() {
             {tab === 'valuation' && (
                 <>
                     <div className="card mb-4">
-                        <div className="text-sm text-slate-500">إجمالي قيمة المخزون</div>
+                        <div className="text-sm text-slate-500">{t('إجمالي قيمة المخزون')}</div>
                         <div className="mt-2 text-xl font-bold">{money(valuation.data?.total || 0)}</div>
                     </div>
                     <DataTable
                         rows={valuation.data?.rows || []}
                         columns={[
                             { key: 'sku', title: 'SKU' },
-                            { key: 'name', title: 'الصنف' },
-                            { key: 'qty', title: 'الكمية', render: (row: any) => number(row.qty, 3) },
-                            { key: 'cost', title: 'التكلفة', render: (row: any) => money(row.cost) },
-                            { key: 'value', title: 'القيمة', render: (row: any) => money(row.value) },
+                            { key: 'name', title: t('الصنف') },
+                            { key: 'qty', title: t('الكمية'), render: (row: any) => number(row.qty, 3) },
+                            { key: 'cost', title: t('التكلفة'), render: (row: any) => money(row.cost) },
+                            { key: 'value', title: t('القيمة'), render: (row: any) => money(row.value) },
                         ]}
                     />
                 </>
             )}
 
-            <Modal open={open} title="تسوية جرد" onClose={() => setOpen(false)}>
+            <Modal open={open} title={t('تسوية جرد')} onClose={() => setOpen(false)}>
                 <form
                     className="grid gap-4 md:grid-cols-2"
                     onSubmit={(event) => {
@@ -106,9 +109,9 @@ export default function Inventory() {
                     }}
                 >
                     <div className="md:col-span-2">
-                        <label className="label">الصنف</label>
+                        <label className="label">{t('الصنف')}</label>
                         <select className="input" value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })} required>
-                            <option value="">اختر الصنف</option>
+                            <option value="">{t('اختر الصنف')}</option>
                             {(products.data?.items || products.data || []).map((p: any) => (
                                 <option key={p.id} value={p.id}>
                                     {p.name} ({number(p.stockQty, 3)})
@@ -117,15 +120,15 @@ export default function Inventory() {
                         </select>
                     </div>
                     <div>
-                        <label className="label">الكمية (+ إضافة / - خصم)</label>
+                        <label className="label">{t('الكمية (+ إضافة / - خصم)')}</label>
                         <input className="input" type="number" step="0.001" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} required />
                     </div>
                     <div>
-                        <label className="label">السبب</label>
+                        <label className="label">{t('السبب')}</label>
                         <input className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
                     </div>
                     <button className="btn-primary md:col-span-2" disabled={adjust.isPending}>
-                        حفظ التسوية
+                        {t('حفظ التسوية')}
                     </button>
                 </form>
             </Modal>
