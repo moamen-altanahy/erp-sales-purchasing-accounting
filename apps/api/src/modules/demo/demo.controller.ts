@@ -49,14 +49,17 @@ export class DemoController {
      * Throttled per IP so a curious visitor cannot fill the database with demo companies.
      */
     @Public()
-    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    // Five a minute per address is right for a visitor and far too tight for the test suite, which
+    // makes a session per case. The limit is therefore configured, with the visitor's number as the
+    // default, so production behaviour is unchanged and CI can raise it.
+    @Throttle({ default: { limit: Number(process.env.DEMO_SESSION_LIMIT || 5), ttl: 60_000 } })
     @Post('session')
     async startSession() {
         return this.sessions.create();
     }
 
     /** Clears this visitor's play and hands back a fresh demo session. */
-    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    @Throttle({ default: { limit: Number(process.env.DEMO_SESSION_LIMIT || 5), ttl: 60_000 } })
     @Post('session/reset')
     async resetSession(@CurrentUser() user: any) {
         return this.sessions.reset({ companyId: user.companyId });

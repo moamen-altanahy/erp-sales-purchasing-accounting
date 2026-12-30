@@ -42,6 +42,7 @@ jobs:
       SEED_ON_BOOT: 'true'
       SEED_INVOICES: '40'
       THROTTLE_LIMIT: '100000'
+      DEMO_SESSION_LIMIT: '100000'
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
@@ -181,6 +182,7 @@ jobs:
       SEED_ON_BOOT: 'true'
       SEED_INVOICES: '40'
       THROTTLE_LIMIT: '100000'
+      DEMO_SESSION_LIMIT: '100000'
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
