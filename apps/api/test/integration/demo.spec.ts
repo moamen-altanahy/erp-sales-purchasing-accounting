@@ -73,9 +73,11 @@ describeIf('One-click demo session (integration)', () => {
         expect(rows(products).length).toBe(12);
         // A month of trading, one or two invoices a day and none on Fridays: the count depends on
         // which weekday the month starts, so the promise is the shape, not a fixed number.
-        const seededInvoices = rows(invoices).length;
-        expect(seededInvoices).toBeGreaterThanOrEqual(20);
-        expect(seededInvoices).toBeLessThanOrEqual(40);
+        const seededInvoices = (await db.query(`SELECT demo_seeded_invoices AS n FROM companies WHERE id = $1`, [session.company.id]))[0].n;
+        expect(Number(seededInvoices)).toBeGreaterThanOrEqual(20);
+        expect(Number(seededInvoices)).toBeLessThanOrEqual(40);
+        // The list endpoint pages at twenty; the month is longer than one page.
+        expect(rows(invoices).length).toBeGreaterThanOrEqual(20);
         expect(rows(entries).length).toBeGreaterThanOrEqual(seededInvoices);
         expect(rows(movements).length).toBeGreaterThanOrEqual(12);
     }, 60000);
@@ -129,8 +131,8 @@ describeIf('One-click demo session (integration)', () => {
         expect(codes.slice(0, 12)).toEqual(Array(12).fill(201));
         expect(codes[12]).toBe(400);
 
-        const after = rows(await request(http).get('/api/invoices').set(header));
-        expect(after.length).toBe(seeded + 12);
+        const after = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [session.company.id]);
+        expect(after[0].n).toBe(seeded + 12);
     }, 90000);
 
     it('resets to a fresh session with the seeded numbers back', async () => {
@@ -141,9 +143,9 @@ describeIf('One-click demo session (integration)', () => {
         expect(fresh.body.data.company.id).not.toBe(session.company.id);
 
         const freshHeader = { Authorization: `Bearer ${fresh.body.data.accessToken}` };
-        const invoices = rows(await request(http).get('/api/invoices').set(freshHeader));
+        const invoices = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [fresh.body.data.company.id]);
         const baseline = await db.query(`SELECT demo_seeded_invoices AS n FROM companies WHERE id = $1`, [fresh.body.data.company.id]);
-        expect(invoices.length).toBe(Number(baseline[0].n));
+        expect(invoices[0].n).toBe(Number(baseline[0].n));
 
         // The old demo is gone with its rows, not just hidden.
         const left = await db.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [session.company.id]);
