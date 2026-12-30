@@ -1,8 +1,10 @@
 import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { LanguageSwitch, useI18n } from '../lib/i18n';
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
     const { user, logout } = useAuth();
+    const { t } = useI18n();
 
     return (
 
@@ -18,13 +20,14 @@ white px-4 lg:px-7">
 
             </div>
             <div className="flex items-center gap-3">
+                <LanguageSwitch />
                 <div className="text-left">
                     <div className="text-sm font-medium">{user?.fullName}</div>
 
                     <div className="text-xs text-slate-500">{user?.email}</div>
                 </div>
                 <button
-                    title="تسجيل الخروج"
+                    title={t("تسجيل الخروج")}
                     className="rounded-lg border p-2 text-slate-600 hover:bg-slate-50"
                     onClick={logout}
                 >

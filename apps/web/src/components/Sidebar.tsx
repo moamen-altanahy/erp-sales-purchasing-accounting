@@ -21,6 +21,7 @@ import {
 import { NavLink } from 'react-router-dom';
 import { Activity } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { LanguageSwitch, useI18n } from '../lib/i18n';
 
 const menu = [
     { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard, permission: 'dashboard.view' },
@@ -44,6 +45,7 @@ const menu = [
 ];
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+    const { t } = useI18n();
     const { can } = useAuth();
 
     return (
@@ -86,11 +88,14 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                                     }
                                 >
                                     <Icon className="h-5 w-5" />
-                                    {item.label}
+                                    {t(item.label)}
                                 </NavLink>
                             );
                         })}
                 </nav>
+                <div className="border-t border-slate-800 px-4 py-3">
+                    <LanguageSwitch className="w-full rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800" />
+                </div>
             </aside>
         </>
     );
