@@ -11,7 +11,7 @@
 
         <div id="root"></div>
         <script type="module" src="/src/main.tsx"></script>
-    <style id="upgrade-badge-pad">body{padding-bottom:56px}</style><script id="upgrade-badge">(function(){
+    <style id="upgrade-badge-pad">body{padding-bottom:56px}@media(max-width:479px){body{padding-bottom:0}}</style><script id="upgrade-badge">(function(){
 if (window.__upgradeBadgeLoaded) return; window.__upgradeBadgeLoaded = true;
 var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "axes": [{"title": "Permissions and security", "points": ["Every route requires a token except sign-in and two self-service calls; each route names the permission it needs and a wrong role gets 403.", "The token carries identity only: role permissions, company and active status are read from the database on every request, so a change takes effect immediately.", "Company data is separated inside the query. Roles are company-scoped, the global admin role cannot be assigned, and a role's permissions must be ones the granter already holds.", "You can test it: sign in as the sales rep and open the journal, or ask for the user list; both answer 403."]}, {"title": "Error handling", "points": ["Every response carries X-Request-ID, and an error body repeats it so a report can be traced to one request.", "Database errors are mapped: a duplicate is 409, a bad reference or malformed id is 400, and a 500 never carries the driver's own text.", "Security headers on every response: nosniff, frame-deny, referrer-policy, permissions-policy, HSTS."]}, {"title": "Performance with larger data", "points": ["Page size is capped at 100; asking for more is a 400 with the reason, so no client can pull the whole table.", "Composite indexes on invoices by company and date, invoices by company and status, and payments by company and date."]}, {"title": "Reliable tests", "points": ["Five permission tests that need no database, two of which fail on the previous code and pass now.", "The end-to-end suite covers authentication, role permissions, invoices, payments, stock, the journal and the reports."]}], "meta": "Checked on the live URL after the deploy."};
 var host = document.createElement('div');
@@ -34,7 +34,10 @@ var css = ''
 +'.panel li{margin:2px 0}'
 +'.panel .close{position:absolute;inset-inline-end:12px;top:12px;background:#eef3f6;border:0;border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;cursor:pointer;color:#14232b}'
 +'.panel .meta{margin-top:10px;font-size:11.5px;color:#52636d}'
-+'@media(min-width:640px){.panel{inset-inline:auto;inset-inline-start:50%;transform:translateX(-50%);width:min(560px,92vw);border-radius:14px;bottom:16px}}';
++'@media(min-width:640px){.panel{inset-inline:auto;inset-inline-start:50%;transform:translateX(-50%);width:min(560px,92vw);border-radius:14px;bottom:16px}}'
+// On a phone the pill sat over the last row of whatever screen it was on. Below 480 there is no
+// room to float anything, so the badge steps aside and the page keeps its full height.
++'@media(max-width:479px){.pill{display:none}}';
 var style = document.createElement('style'); style.textContent = css;
 var btn = document.createElement('button');
 btn.className='pill'; btn.type='button';
