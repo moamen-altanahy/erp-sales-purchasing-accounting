@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { useI18n } from '../lib/i18n';
 import { api } from '../lib/api';
 
 import { money } from '../lib/format';
 import { Badge, Loading, PageHeader } from '../components/ui';
 
 export default function Journal() {
+    const { t } = useI18n();
     const query = useQuery({
 
         queryKey: ['journal'],
@@ -20,8 +22,8 @@ export default function Journal() {
     return (
         <>
              <PageHeader
-                title="القيود اليومية"
-                description="القيود اليدوية والتلقائية الناتجة عن الفواتير والتحصيل"
+                title={t('القيود اليومية')}
+                description={t('القيود اليدوية والتلقائية الناتجة عن الفواتير والتحصيل')}
              />
 
              <div className="space-y-4">
@@ -57,20 +59,20 @@ export default function Journal() {
                                                {money(isDebit ? line.debit : line.credit)}
                                            </div>
                                            <div className="text-xs text-slate-500">
-                                               {isDebit ? 'مدين' : 'دائن'}
+                                               {isDebit ? t('مدين') : t('دائن')}
                                            </div>
                                        </div>
                                    </div>
                                );
                            })}
                            <div className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">
-                               <div className="mb-1">الإجمالي</div>
+                               <div className="mb-1">{t('الإجمالي')}</div>
                                <div className="flex items-center justify-between gap-3">
-                                   <span className="font-normal text-slate-500">مدين</span>
+                                   <span className="font-normal text-slate-500">{t('مدين')}</span>
                                    <span>{money(entry.totalDebit)}</span>
                                </div>
                                <div className="flex items-center justify-between gap-3">
-                                   <span className="font-normal text-slate-500">دائن</span>
+                                   <span className="font-normal text-slate-500">{t('دائن')}</span>
                                    <span>{money(entry.totalCredit)}</span>
                                </div>
                            </div>
@@ -80,11 +82,11 @@ export default function Journal() {
                            <table className="table">
                                <thead>
                                    <tr>
-                                       <th>الحساب</th>
-                                       <th>البيان</th>
+                                       <th>{t('الحساب')}</th>
+                                       <th>{t('البيان')}</th>
 
-                                       <th>مدين</th>
-                                       <th>دائن</th>
+                                       <th>{t('مدين')}</th>
+                                       <th>{t('دائن')}</th>
 
                                    </tr>
                                </thead>
@@ -100,7 +102,7 @@ export default function Journal() {
                                    ))}
                                    <tr className="font-bold">
 
-                                       <td colSpan={2}>الإجمالي</td>
+                                       <td colSpan={2}>{t('الإجمالي')}</td>
                                        <td>{money(entry.totalDebit)}</td>
                                        <td>{money(entry.totalCredit)}</td>
                                    </tr>

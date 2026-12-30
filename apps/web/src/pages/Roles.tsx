@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,6 +8,7 @@ import { api } from '../lib/api';
 import { Loading, Modal, PageHeader } from '../components/ui';
 
 export default function Roles() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
 
     const [open, setOpen] = useState(false);
@@ -28,7 +30,7 @@ export default function Roles() {
 
              api.post('/roles', { name, permissions: selected }),
         onSuccess: () => {
-             toast.success('تم إنشاء الدور');
+             toast.success(t('تم إنشاء الدور'));
              setOpen(false);
 
              setName('');
@@ -61,12 +63,12 @@ return (
      <>
           <PageHeader
 
-            title="الأدوار والصلاحيات"
+            title={t('الأدوار والصلاحيات')}
             action={
                 <button className="btn-primary" onClick={() => setOpen(true)}>
                    <Plus className="h-4 w-4" />
 
-                   دور جديد
+                   {t('دور جديد')}
                 </button>
             }
           />
@@ -79,13 +81,13 @@ return (
                        {role.isSystem && (
 
                            <span className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700">
-                               نظام
+                               {t('نظام')}
                            </span>
                        )}
 
                    </div>
                    <p className="mt-2 text-sm text-slate-500">
-                       {role.permissions?.length || 0} صالحية
+                       {role.permissions?.length || 0} {t('صالحية')}
                    </p>
                    <div className="mt-4 flex flex-wrap gap-1">
 
@@ -105,9 +107,9 @@ return (
                 ))}
             </div>
 
-            <Modal open={open} title="إنشاء دور" onClose={() => setOpen(false)}>
+            <Modal open={open} title={t('إنشاء دور')} onClose={() => setOpen(false)}>
                 <form onSubmit={submit}>
-                    <label className="label">اسم الدور</label>
+                    <label className="label">{t('اسم الدور')}</label>
                     <input
                          className="input mb-5"
                          value={name}
@@ -133,7 +135,7 @@ return (
                            </label>
                          ))}
                     </div>
-                    <button className="btn-primary mt-5 w-full">حفظ</button>
+                    <button className="btn-primary mt-5 w-full">{t('حفظ')}</button>
 
                 </form>
             </Modal>

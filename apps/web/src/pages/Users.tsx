@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { Loading, Modal, PageHeader } from '../components/ui';
 import { date } from '../lib/format';
 
 export default function Users() {
+    const { t } = useI18n();
     const queryClient = useQueryClient();
 
     const [open, setOpen] = useState(false);
@@ -35,7 +37,7 @@ export default function Users() {
 
         mutationFn: () => api.post('/users', form),
         onSuccess: () => {
-             toast.success('تم إنشاء المستخدم');
+             toast.success(t('تم إنشاء المستخدم'));
              setOpen(false);
 
              queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -54,12 +56,12 @@ return (
      <>
           <PageHeader
 
-            title="المستخدمون"
-            description="المستخدمون وحالات حساباتهم"
+            title={t('المستخدمون')}
+            description={t('المستخدمون وحالات حساباتهم')}
             action={
                  <button className="btn-primary" onClick={() => setOpen(true)}>
                       <Plus className="h-4 w-4" />
-                      مستخدم جديد
+                      {t('مستخدم جديد')}
 
                  </button>
             }
@@ -69,30 +71,30 @@ return (
 
             rows={users.data || []}
             columns={[
-                 { key: 'fullName', title: 'الاسم' },
-                 { key: 'email', title: 'البريد' },
+                 { key: 'fullName', title: t('الاسم') },
+                 { key: 'email', title: t('البريد') },
 
-                 { key: 'roleName', title: 'الدور' },
+                 { key: 'roleName', title: t('الدور') },
                  {
                       key: 'isActive',
-                      title: 'الحالة',
+                      title: t('الحالة'),
 
-                      render: (row: any) => (row.isActive ? 'نشط' : 'موقوف')
+                      render: (row: any) => (row.isActive ? t('نشط') : t('موقوف'))
                  },
                  {
                       key: 'lastLoginAt',
-                      title: 'آخر دخول',
+                      title: t('آخر دخول'),
                       render: (row: any) => date(row.lastLoginAt),
                  },
 
             ]}
           />
 
-          <Modal open={open} title="إضافة مستخدم" onClose={() => setOpen(false)}>
+          <Modal open={open} title={t('إضافة مستخدم')} onClose={() => setOpen(false)}>
 
             <form onSubmit={submit} className="space-y-4">
                  <div>
-                      <label className="label">الاسم</label>
+                      <label className="label">{t('الاسم')}</label>
                       <input
 
                         className="input"
@@ -107,7 +109,7 @@ return (
 </div>
 <div>
 
-   <label className="label">البريد</label>
+   <label className="label">{t('البريد')}</label>
    <input
         className="input"
         type="email"
@@ -121,7 +123,7 @@ return (
 </div>
 
 <div>
-   <label className="label">كلمة المرور</label>
+   <label className="label">{t('كلمة المرور')}</label>
    <input
         className="input"
 
@@ -136,7 +138,7 @@ return (
    />
 </div>
 <div>
-   <label className="label">الدور</label>
+   <label className="label">{t('الدور')}</label>
 
    <select
         className="input"
@@ -148,7 +150,7 @@ return (
         required
    >
 
-        <option value="">اختر الدور</option>
+        <option value="">{t('اختر الدور')}</option>
 
                            {(roles.data || []).map((role: any) => (
                                <option key={role.id} value={role.id}>
@@ -160,7 +162,7 @@ return (
                     </div>
                     <button className="btn-primary w-full" disabled={create.isPending}>
 
-                       حفظ
+                       {t('حفظ')}
                     </button>
                 </form>
             </Modal>

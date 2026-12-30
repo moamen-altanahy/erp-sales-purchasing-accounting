@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
+import { useI18n } from '../lib/i18n';
 import { api } from '../lib/api';
 
 import { DataTable } from '../components/DataTable';
 import { Loading, PageHeader } from '../components/ui';
 
-const typeText: Record<string, string> = {
-     asset: 'أصول',
-     liability: 'خصوم',
-     equity: 'حقوق ملكية',
-
-     revenue: 'إيرادات',
-     expense: 'مصروفات',
-};
+const typeLabel = (t: (arabic: string) => string): Record<string, string> => ({
+    asset: t('أصول'),
+    liability: t('خصوم'),
+    equity: t('حقوق ملكية'),
+    revenue: t('إيرادات'),
+    expense: t('مصروفات'),
+});
 
 export default function Accounts() {
+    const { t } = useI18n();
+    const typeText = typeLabel(t);
      const query = useQuery({
         queryKey: ['accounts'],
         queryFn: () => api.get('/accounting/accounts'),
@@ -25,33 +27,33 @@ export default function Accounts() {
      return (
         <>
              <PageHeader
-                title="دليل الحسابات"
-                description="شجرة الحسابات الافتراضية للشركة"
+                title={t('دليل الحسابات')}
+                description={t('شجرة الحسابات الافتراضية للشركة')}
              />
              <DataTable
 
                 rows={query.data || []}
                 columns={[
-                    { key: 'code', title: 'رقم الحساب' },
-                    { key: 'name', title: 'اسم الحساب' },
+                    { key: 'code', title: t('رقم الحساب') },
+                    { key: 'name', title: t('اسم الحساب') },
 
                     {
                          key: 'type',
-                         title: 'النوع',
+                         title: t('النوع'),
                          render: (row: any) => typeText[row.type] || row.type,
 
                     },
                     {
                          key: 'isGroup',
-                         title: 'التصنيف',
-                         render: (row: any) => (row.isGroup ? 'مجموعة' : 'حساب حركة')
+                         title: t('التصنيف'),
+                         render: (row: any) => (row.isGroup ? t('مجموعة') : t('حساب حركة'))
 
                      },
                      {
 
                           key: 'isActive',
-                          title: 'الحالة',
-                          render: (row: any) => (row.isActive ? 'نشط' : 'موقوف')
+                          title: t('الحالة'),
+                          render: (row: any) => (row.isActive ? t('نشط') : t('موقوف'))
                      },
 
                 ]}
