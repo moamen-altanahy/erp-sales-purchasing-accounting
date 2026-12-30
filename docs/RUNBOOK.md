@@ -24,9 +24,10 @@ open http://localhost:8080      # the app; /api is proxied to the api container
 ```
 
 First boot seeds two companies, 25 customers, 5 suppliers and 30 products each, and invoices when
-`SEED_INVOICES` is set. Demo logins are in the README (`admin@erp.local`, `nile.manager@erp.local`,
-`nile.sales@erp.local`, `nile.accountant@erp.local`, `alex.manager@erp.local`; password `Admin@123`).
-Change them before the system holds real data.
+`SEED_INVOICES` is set. It also creates one account per role (super admin, company manager, sales rep,
+accountant); the seed sets their password in `apps/api/src/seed/seed.ts`, meant for a machine you run
+yourself. The deployed demo does not use it: those accounts carry their own passwords, held outside the
+repository. Change them before the system holds real data.
 
 The API on its own:
 
