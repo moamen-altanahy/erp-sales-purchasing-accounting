@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { api } from '../lib/api';
 import { money, today } from '../lib/format';
 import { Loading, PageHeader } from '../components/ui';
+import { useI18n } from '../lib/i18n';
 
 interface Line {
     productId: string;
@@ -18,6 +19,7 @@ interface Line {
 }
 
 export default function InvoiceForm() {
+    const { t } = useI18n();
     const navigate = useNavigate();
     const [customerId, setCustomerId] = useState('');
     const [date, setDate] = useState(today());
@@ -61,7 +63,7 @@ const create = useMutation({
          }),
 
     onSuccess: () => {
-         toast.success('تم حفظ الفاتورة كمسودة');
+         toast.success(t('تم حفظ الفاتورة كمسودة'));
          navigate('/invoices');
     },
 
@@ -124,16 +126,16 @@ const submit = (event: FormEvent) => {
 return (
      <>
           <PageHeader
-            title="فاتورة مبيعات جديدة"
+            title={t('فاتورة مبيعات جديدة')}
 
-            description="ُتحفظ كمسودة ثم ُترّحل من شاشة الفواتير"
+            description={t('ُتحفظ كمسودة ثم ُترّحل من شاشة الفواتير')}
           />
 
           <form onSubmit={submit}>
             <div className="card grid gap-4 md:grid-cols-4">
                 <div className="md:col-span-2">
 
-                     <label className="label">العميل</label>
+                     <label className="label">{t('العميل')}</label>
                      <select
                          className="input"
                          value={customerId}
@@ -141,7 +143,7 @@ return (
 
                          required
                      >
-                         <option value="">اختر العميل</option>
+                         <option value="">{t('اختر العميل')}</option>
                          {(customers.data?.items || []).map((customer: any) => (
 
                            <option key={customer.id} value={customer.id}>
@@ -153,7 +155,7 @@ return (
 
     </div>
     <div>
-       <label className="label">التاريخ</label>
+       <label className="label">{t('التاريخ')}</label>
        <input
 
             className="input"
@@ -165,7 +167,7 @@ return (
        />
     </div>
     <div>
-       <label className="label">تاريخ الاستحقاق</label>
+       <label className="label">{t('تاريخ الاستحقاق')}</label>
        <input
 
             className="input"
@@ -182,13 +184,13 @@ return (
     <table className="table">
        <thead>
             <tr>
-               <th>الصنف</th>
+               <th>{t('الصنف')}</th>
 
-               <th>الكمية</th>
-               <th>السعر</th>
-               <th>الخصم</th>
-               <th>الضريبة %</th>
-               <th>الإجمالي</th>
+               <th>{t('الكمية')}</th>
+               <th>{t('السعر')}</th>
+               <th>{t('الخصم')}</th>
+               <th>{t('الضريبة %')}</th>
+               <th>{t('الإجمالي')}</th>
                <th />
             </tr>
 
@@ -215,11 +217,11 @@ return (
                  required
 
              >
-                 <option value="">اختر الصنف</option>
+                 <option value="">{t('اختر الصنف')}</option>
                  {(products.data?.items || []).map((product: any) => (
                       <option key={product.id} value={product.id}>
 
-                          {product.name} - متاح {product.stockQty}
+                          {product.name} - {t('متاح')} {product.stockQty}
                       </option>
                  ))}
              </select>
@@ -295,13 +297,13 @@ return (
     >
         <Plus className="h-4 w-4" />
 
-        إضافة بند
+        {t('إضافة بند')}
     </button>
 </div>
 
 <div className="mt-5 grid gap-5 md:grid-cols-2">
     <div className="card">
-        <label className="label">ملاحظات</label>
+        <label className="label">{t('ملاحظات')}</label>
         <textarea
             className="input min-h-28"
 
@@ -312,12 +314,12 @@ return (
 
     <div className="card space-y-3">
         <div className="flex justify-between">
-             <span>الإجمالي قبل الخصم</span>
+             <span>{t('الإجمالي قبل الخصم')}</span>
              <strong>{money(totals.subtotal)}</strong>
         </div>
         <div>
 
-             <label className="label">خصم إضافي</label>
+             <label className="label">{t('خصم إضافي')}</label>
              <input
                className="input"
                type="number"
@@ -330,17 +332,17 @@ return (
 
         </div>
         <div className="flex justify-between">
-             <span>إجمالي الخصم</span>
+             <span>{t('إجمالي الخصم')}</span>
              <strong>{money(totals.discount)}</strong>
 
         </div>
         <div className="flex justify-between">
-             <span>الضريبة التقديرية</span>
+             <span>{t('الضريبة التقديرية')}</span>
              <strong>{money(totals.tax)}</strong>
         </div>
         <div className="flex justify-between border-t pt-3 text-lg">
 
-             <span>الصافي</span>
+             <span>{t('الصافي')}</span>
              <strong>{money(totals.total)}</strong>
         </div>
     </div>
@@ -353,12 +355,12 @@ return (
         className="btn-secondary"
         onClick={() => navigate('/invoices')}
     >
-        إلغاء
+        {t('إلغاء')}
     </button>
 
     <button className="btn-primary" disabled={create.isPending}>
         {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-        حفظ المسودة
+        {t('حفظ المسودة')}
     </button>
 </div>
 </form>
