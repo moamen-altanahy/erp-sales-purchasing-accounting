@@ -18,6 +18,7 @@ import { PurchasesService } from '../purchases/purchases.service';
 import { ReturnsService } from '../returns/returns.module';
 import { ALL_PERMISSIONS } from '../../common/constants/permissions';
 import { DEMO_HOURS, MAX_INVOICES_PER_DEMO, DEMO_WRITE_CAP_MESSAGE, SEEDING } from './demo.constants';
+import { copyTemplate } from './demo-template';
 
 const CUSTOMERS = [
     'Nile Trading', 'Al Amal Est.', 'Knowledge Bookshop', 'Delta Supplies', 'Al Salam Stores',
@@ -139,8 +140,50 @@ export class DemoSessionService {
         });
     }
 
+    /**
+     * The template company, built once and copied for every visitor. One builder at a time: the
+     * advisory lock is held for the length of the seed, so two visitors arriving together do not
+     * both seed it.
+     */
+    private async ensureTemplate(): Promise<string> {
+        // The migration creates it on a deployment; a test database built by synchronize has no
+        // migrations, so the table is created here too rather than assumed.
+        await this.ds.query(`CREATE TABLE IF NOT EXISTS demo_template (
+            id text PRIMARY KEY,
+            company_id uuid NOT NULL,
+            built_at timestamptz NOT NULL DEFAULT now()
+        )`);
+        const found = await this.ds.query(`SELECT company_id FROM demo_template WHERE id = 'default'`);
+        if (found[0]?.company_id) return found[0].company_id;
+        await this.ds.query(`SELECT pg_advisory_lock(918273645)`);
+        try {
+            const again = await this.ds.query(`SELECT company_id FROM demo_template WHERE id = 'default'`);
+            if (again[0]?.company_id) return again[0].company_id;
+            const template = await this.ds.getRepository(Company).save(
+                this.ds.getRepository(Company).create({
+                    name: 'Trial template',
+                    legalName: 'Trial template',
+                    currency: 'EGP',
+                    taxRate: 14,
+                    isActive: true,
+                }),
+            );
+            await this.seed(this.ds.manager, template, 'tpl');
+            await this.ds.query(
+                `INSERT INTO demo_template (id, company_id) VALUES ('default', $1)
+                 ON CONFLICT (id) DO UPDATE SET company_id = EXCLUDED.company_id, built_at = now()`,
+                [template.id],
+            );
+            this.log.log(`trial template built: ${template.id}`);
+            return template.id;
+        } finally {
+            await this.ds.query(`SELECT pg_advisory_unlock(918273645)`);
+        }
+    }
+
     async create() {
         await this.sweep();
+        const templateId = await this.ensureTemplate();
         const code = randomBytes(3).toString('hex');
         const company = await this.ds.getRepository(Company).save(
             this.ds.getRepository(Company).create({
@@ -159,14 +202,23 @@ export class DemoSessionService {
         // real count replaces it when the month is in place.
         await this.ds.query(`UPDATE companies SET demo_seeded_invoices = $2 WHERE id = $1`, [company.id, SEEDING]);
 
-        let user: User;
+        let user: { id: string; email: string; fullName: string; roleId: string };
         try {
-            // Not wrapped in one transaction on purpose: invoice, payment, purchase and return
-            // creation each open their own, on their own connection, and would not see customers or
-            // products this one had not committed yet. A failed seed is cleaned up instead.
-            user = await this.seed(this.ds.manager, company, code);
+            // One transaction, so a half-copied session is never visible to a reader.
+            await this.ds.transaction(async (m) => {
+                await copyTemplate(m, templateId, company.id);
+            });
+            const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM invoices WHERE company_id = $1`, [company.id]);
+            await this.ds.query(`UPDATE companies SET demo_seeded_invoices = $2 WHERE id = $1`, [company.id, n]);
+            const [manager] = await this.ds.query(
+                `SELECT id, email, full_name AS "fullName", role_id AS "roleId"
+                   FROM users WHERE company_id = $1 ORDER BY created_at LIMIT 1`,
+                [company.id],
+            );
+            if (!manager) throw new Error('the copied session has no user');
+            user = manager;
         } catch (error) {
-            this.log.error(`trial seed failed: ${(error as any)?.message || error}`);
+            this.log.error(`trial copy failed: ${(error as any)?.message || error}`);
             await this.purge(company.id).catch(() => undefined);
             throw error;
         }

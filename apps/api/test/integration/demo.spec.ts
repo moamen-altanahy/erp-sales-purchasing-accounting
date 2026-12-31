@@ -82,6 +82,43 @@ describeIf('One-click demo session (integration)', () => {
         expect(rows(movements).length).toBeGreaterThanOrEqual(12);
     }, 60000);
 
+    it('copies the same book into a session without seeding it again', async () => {
+        // The template is built once; every session is a copy of it. A copy that loses a table,
+        // or gains one the template does not have, would hand the visitor a book that does not
+        // add up, so the row counts are compared table by table.
+        const [template] = await db.query(`SELECT company_id FROM demo_template WHERE id = 'default'`);
+        expect(template?.company_id).toBeTruthy();
+
+        const tables = [
+            'accounts', 'roles', 'users', 'customers', 'suppliers', 'products',
+            'journal_entries', 'purchase_invoices', 'invoices', 'payments',
+            'inventory_movements', 'sales_returns',
+        ];
+        const countFor = async (companyId: string) => {
+            const out: Record<string, number> = {};
+            for (const t of tables) {
+                const [{ n }] = await db.query(`SELECT count(*)::int AS n FROM ${t} WHERE company_id = $1`, [companyId]);
+                out[t] = n;
+            }
+            return out;
+        };
+
+        const first = await request(http).post('/api/demo/session').send({});
+        expect(first.status).toBe(201);
+        const second = await request(http).post('/api/demo/session').send({});
+        expect(second.status).toBe(201);
+
+        const templateCounts = await countFor(template.company_id);
+        expect(await countFor(first.body.data.company.id)).toEqual(templateCounts);
+        expect(await countFor(second.body.data.company.id)).toEqual(templateCounts);
+
+        // The template itself is never handed out, and the two sessions share no row ids.
+        expect(first.body.data.company.id).not.toBe(template.company_id);
+        const [a] = await db.query(`SELECT id FROM invoices WHERE company_id = $1 LIMIT 1`, [first.body.data.company.id]);
+        const [b] = await db.query(`SELECT id FROM invoices WHERE company_id = $1 LIMIT 1`, [second.body.data.company.id]);
+        expect(a.id).not.toBe(b.id);
+    });
+
     it('keeps the demo and the real company out of each other', async () => {
         const session = await startDemo();
         const demoHeader = { Authorization: `Bearer ${session.accessToken}` };

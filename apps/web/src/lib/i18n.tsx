@@ -10,6 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { setNumberLocale } from './format';
 
 const EN: Record<string, string> = {
+    'مبيعات ومحاسبة وتقارير': 'Sales, accounting and reports',
     'لوحة التحكم': 'Dashboard',
     'الشركات': 'Companies',
     'المستخدمون': 'Users',
