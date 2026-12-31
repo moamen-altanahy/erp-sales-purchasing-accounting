@@ -39,9 +39,9 @@ export function Loading() {
 
 export function Empty({ text }: { text?: string }) {
     const { t } = useI18n();
+    const fallback = t('لا توجد بيانات');
     return (
-        /* i18n-key: rendered through t() - the default is a dictionary key, the caller's text is data */
-        <div className="p-10 text-center text-sm text-slate-500">{t(text ?? 'لا توجد بيانات')}</div>
+        <div className="p-10 text-center text-sm text-slate-500">{text ? t(text) : fallback}</div>
     );
 }
 
