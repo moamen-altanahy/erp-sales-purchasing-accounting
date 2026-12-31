@@ -40,7 +40,7 @@ export function Loading() {
 export function Empty({ text }: { text?: string }) {
     const { t } = useI18n();
     return (
-         <div className="p-10 text-center text-sm text-slate-500">{t(text ?? 'لا توجد بيانات')}</div>  // i18n-key: rendered through t()
+         <div className="p-10 text-center text-sm text-slate-500">{t(text ?? 'لا توجد بيانات')}</div>
     );
 }
 

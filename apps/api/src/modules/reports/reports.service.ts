@@ -277,7 +277,14 @@ async salesByCustomer(companyId: string, from: string, to: string) {
 }
 
 async profitAndLoss(companyId: string, from: string, to: string) {
-        return this.accounting.incomeStatement(companyId, from, to);
+        // A report asked for without a period used to come back with every revenue row at zero,
+        // because BETWEEN NULL AND NULL matches nothing - a reader could not tell that from a
+        // company that sold nothing. The period defaults to the current month and is echoed back.
+        const today = new Date().toISOString().slice(0, 10);
+        const first = today.slice(0, 8) + '01';
+        const period = { from: from || first, to: to || today };
+        const report = await this.accounting.incomeStatement(companyId, period.from, period.to);
+        return { ...report, ...period };
     }
 
     async customerAging(companyId: string) {

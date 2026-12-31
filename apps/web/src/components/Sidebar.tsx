@@ -61,7 +61,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex h-16 items-center justify-between border-b border-slate-800 px-5">
                     <div>
                         <div className="font-bold">ERP</div>
-                        <div className="text-xs text-slate-400">مبيعات ومحاسبة وتقارير</div>  // i18n-key: rendered through t()
+                        <div className="text-xs text-slate-400">{t('مبيعات ومحاسبة وتقارير')}</div>
                     </div>
                     <button className="lg:hidden" onClick={onClose}>
                         <X />
