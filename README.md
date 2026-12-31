@@ -25,17 +25,13 @@ First boot seeds two companies, 25 customers, 5 suppliers, 30 products each and 
 invoices (`SEED_ON_BOOT=true`). The seed is idempotent: it writes a `seed_state` marker inside the same
 transaction as the data, so a crash mid seed leaves nothing behind and the next boot starts clean.
 
-### Default logins (password `Admin@123` for all)
+### Seeded accounts
 
-| Email | Role | Company |
-| --- | --- | --- |
-| `admin@erp.local` | super admin (all permissions, all companies) | both |
-| `nile.manager@erp.local` | company manager | Nile Trading |
-| `nile.sales@erp.local` | sales rep | Nile Trading |
-| `nile.accountant@erp.local` | accountant | Nile Trading |
-| `alex.manager@erp.local` | company manager | Alexandria |
-
-Change these before using the system for real data.
+First boot creates one account per role (super admin, company manager, sales rep, accountant) on the
+seeded companies, so a local run has something to sign in as. The seed sets their password in
+`apps/api/src/seed/seed.ts`; it is meant for a machine you run yourself and is not repeated here. The
+deployed demo does not use it: those accounts carry their own passwords, held outside this repository.
+Change them before the system holds real data.
 
 ---
 
@@ -70,8 +66,8 @@ ABC / RFM / true margin / anomaly detection, and interpretable models (demand, s
 expected collections, late-payment probability) each measured against a baseline on a time-ordered
 split.
 
-- The screen is at `/analytics` (it opens on the sign-in screen with the public demo account already
-  filled in, `admin@erp.local` / `Admin@123` on the seeded demo), and it has its own tab for purchases and inventory, a sales
+- The screen is at `/analytics` (it opens on the sign-in screen with the read-only demo account already
+  filled in, and its credential is printed on that screen), and it has its own tab for purchases and inventory, a sales
   forecast beside the demand and cash-flow forecasts, and an approve/reject control on every proposed
   data fix.
 - Metric definitions, sources and model limits: [docs/ANALYTICS.md](docs/ANALYTICS.md), also served
@@ -222,7 +218,7 @@ build. The status page reads that result.
 - النظام جاهز للعمل: مبيعات، مشتريات، مرتجعات، مخزون، تحصيلات، محاسبة مزدوجة، تقارير، صلاحيات،
   نسخ احتياطي، فاتورة PDF.
 - التشغيل: `cp .env.example .env` ثم `docker compose up -d --build` ثم افتح
-  <http://localhost:8080>. الدخول: `admin@erp.local` وكلمة المرور `Admin@123`.
+  <http://localhost:8080>. الحسابات التجريبية تُنشأ عند أول تشغيل بكلمة مرور يضعها ملف الـseed نفسه للاستخدام المحلي، والنسخة المنشورة لها كلمات مرور خاصة بها محفوظة خارج المستودع.
 - كل ترحيل فاتورة أو تحصيل أو مرتجع يتم داخل معاملة واحدة، ولا يمكن أن يصبح المخزون سالباً حتى مع
   الطلبات المتزامنة.
 - التقارير (ميزان المراجعة، قائمة الدخل، المركز المالي، التدفقات النقدية) تعتمد على القيود المرحلة فقط.
