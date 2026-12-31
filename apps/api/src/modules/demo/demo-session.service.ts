@@ -146,6 +146,13 @@ export class DemoSessionService {
      * both seed it.
      */
     private async ensureTemplate(): Promise<string> {
+        // The migration creates it on a deployment; a test database built by synchronize has no
+        // migrations, so the table is created here too rather than assumed.
+        await this.ds.query(`CREATE TABLE IF NOT EXISTS demo_template (
+            id text PRIMARY KEY,
+            company_id uuid NOT NULL,
+            built_at timestamptz NOT NULL DEFAULT now()
+        )`);
         const found = await this.ds.query(`SELECT company_id FROM demo_template WHERE id = 'default'`);
         if (found[0]?.company_id) return found[0].company_id;
         await this.ds.query(`SELECT pg_advisory_lock(918273645)`);
