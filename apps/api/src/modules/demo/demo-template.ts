@@ -89,7 +89,7 @@ export async function copyTemplate(ds: Queryable, templateId: string, targetId: 
         const names = cols.map((c) => `"${c.name}"`).join(', ');
         const values = cols.map((c) => {
             if (c.name === 'id') return `m.new`;
-            if (c.name === 'company_id') return `$2::uuid`;
+            if (c.name === 'company_id') return `$1::uuid`;
             if (REWRITE[c.name]) return REWRITE[c.name];
             const parent = REFERENCES[c.name];
             if (parent) return `(SELECT p.new FROM map_${parent} p WHERE p.old = t."${c.name}")`;
@@ -99,7 +99,7 @@ export async function copyTemplate(ds: Queryable, templateId: string, targetId: 
         const result = await ds.query(
             `INSERT INTO ${table} (${names})
              SELECT ${values} FROM ${table} t JOIN map_${table} m ON m.old = t.id`,
-            [templateId, targetId],
+            [targetId],
         );
         counts[table] = result?.rowCount ?? result?.[1]?.rowCount ?? 0;
     }
