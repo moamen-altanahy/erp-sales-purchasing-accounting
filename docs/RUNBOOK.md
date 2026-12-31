@@ -129,3 +129,11 @@ seed that ran and rolled back.
 | `القيد غير متوازن` | a journal entry whose debits and credits differ | the caller built the entry wrong; the service refused it |
 | Stock went negative | should be impossible: the post path locks the product row | capture the request id and the invoice; treat as a bug |
 | PDF route 500 | no Chrome binary on the host | set `CHROME_PATH`, or use the Docker image |
+
+## After every production deploy: warm the trial session
+
+The trial template company is built lazily by the first visitor's request and takes about thirty
+seconds; every session after it is a copy that answers in one to three. The deploy takes that hit
+so a visitor never does: `scripts/smoke.mjs` posts to `/api/demo/session` on the deployment_status
+event and fails if the answer is slower than its budget, which is what tells you the copy path is
+being used and the template exists.
