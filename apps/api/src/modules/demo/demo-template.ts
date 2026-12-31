@@ -96,10 +96,13 @@ export async function copyTemplate(ds: Queryable, templateId: string, targetId: 
             return `t."${c.name}"`;
         }).join(', ');
 
+        // A child table has no company_id column, so its statement names no parameter at all and
+        // must be sent with none: a bind message with an unused value is an error, not a no-op.
+        const params = cols.some((c) => c.name === 'company_id') ? [targetId] : [];
         const result = await ds.query(
             `INSERT INTO ${table} (${names})
              SELECT ${values} FROM ${table} t JOIN map_${table} m ON m.old = t.id`,
-            [targetId],
+            params,
         );
         counts[table] = result?.rowCount ?? result?.[1]?.rowCount ?? 0;
     }
