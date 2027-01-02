@@ -100,7 +100,11 @@ const topProducts = await this.ds.query(
     WHERE i.company_id = $1
 
          AND i.status IN ('posted','partially_paid','paid')
-         AND i.date >= date_trunc('month', CURRENT_DATE)
+         -- The same rolling 30-day window the daily chart uses. With the calendar month the top
+         -- list was empty or one row for the first days of a month while the chart beside it drew
+         -- a month of trading, and a trial session opened on the 2nd looked like a dead company.
+         AND i.date >= CURRENT_DATE - INTERVAL '29 days'
+         AND i.date <= CURRENT_DATE
     GROUP BY p.id, p.name, p.sku
     ORDER BY sales DESC
 
