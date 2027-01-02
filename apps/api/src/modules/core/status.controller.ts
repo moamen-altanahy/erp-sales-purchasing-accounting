@@ -25,7 +25,10 @@ export class StatusController {
     // The portfolio asks this from every card and our own watch asks it on a timer. The answer
     // holds for minutes, so the edge answers it and no function runs: Fluid CPU is only spent
     // while code is running, and a cached response runs nothing.
-    @Header('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
+    // The traffic that asks this is machines, not people: on the sibling Node app the same path took
+    // 267 of 452 requests in a day, from headless browsers and curl on hosting ASNs. The numbers only
+    // change when CI commits them, so the edge holds the answer for an hour instead of five minutes.
+    @Header('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600')
     async status() {
         const dbStart = process.hrtime.bigint();
         let dbOk = true;
