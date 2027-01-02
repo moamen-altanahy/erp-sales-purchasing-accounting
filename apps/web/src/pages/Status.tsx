@@ -134,13 +134,16 @@ export default function Status() {
             link: ci.evidence.seed,
         },
     ];
+    // A green badge above a pending row is the lie the standard exists to prevent, so the badge
+    // counts the rows that have no value yet instead of trusting the health answer alone.
+    const pendingCount = rows.filter((row) => !row.value).length;
 
     return (
         <div className="mx-auto max-w-5xl p-6" dir="rtl">
             <div className="mb-4 flex items-center justify-between">
                 <h1 className="text-2xl font-bold text-slate-800">{t('حالة النظام')}</h1>
-                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                    {ok ? t('يعمل الآن') : t('تدهور في الخدمة')}
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${!ok ? 'bg-red-100 text-red-700' : pendingCount ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>
+                    {!ok ? t('تدهور في الخدمة') : pendingCount ? `${pendingCount} ${t('من ٩ قيد الانتظار')}` : t('التسعة مكتملة')}
                 </span>
             </div>
             <p className="mb-6 text-sm text-slate-500">
